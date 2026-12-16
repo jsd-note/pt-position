@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>환자 자세 시뮬레이터</title>
+<meta name="claude:search" content="방사선치료 모의치료(CT 시뮬레이션) 전에 환자 자세를 미리 만들어 보는 3D 인체 모형 도구입니다. 팔다리를 직접 잡아 끌거나 관절에 나타나는 회전 링으로 굴곡, 신전, 외전, 내전, 회전을 조절하고, 체위를 고르며, 치료 부위를 브러시로 몸 위에 직접 색칠하고, 자세를 템플릿으로 저장합니다. 인체 포즈 인형이나 해부학 3D 모델과 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f2;--panel:#fff;--ink:#1c2a30;--mute:#5d6e75;--line:#d5dde0;--acc:#0f766e;--accink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11181b;--panel:#192227;--ink:#e3ebee;--mute:#93a5ad;--line:#2b383e;--acc:#2dd4bf;--accink:#06201d}}
+:root[data-theme="dark"]{--bg:#11181b;--panel:#192227;--ink:#e3ebee;--mute:#93a5ad;--line:#2b383e;--acc:#2dd4bf;--accink:#06201d}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 'Noto Sans KR','Malgun Gothic',sans-serif}
+.app{display:grid;grid-template-columns:1fr 340px;height:100%}
+#stage{position:relative;min-height:0;touch-action:none;cursor:grab}
+#stage canvas{display:block;width:100%;height:100%}
+.views{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.hint{position:absolute;left:12px;bottom:10px;max-width:62%;color:var(--mute);font-size:12px}
+.legend{position:absolute;right:12px;bottom:10px;font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px}
+h1{font-size:16px;margin:0 0 2px}p.sub{margin:0 0 12px;color:var(--mute);font-size:12px}
+h2{font-size:13px;margin:16px 0 6px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.views button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tool.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;font-weight:600}
+.ax{display:grid;grid-template-columns:96px 1fr 40px;gap:6px;align-items:center;font-size:12px;margin:4px 0;color:var(--mute)}
+.ax input{width:100%;accent-color:var(--acc)}.ax output{text-align:right;color:var(--ink)}
+label.ck{display:flex;gap:6px;align-items:center;margin:6px 0}
+input[type=text],textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}.tr{margin:4px 0}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+@media(max-width:800px){.app{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}.hint{max-width:90%;bottom:34px}}
+</style></head><body>
+<div class="app">
+<div id="stage"><div class="views" id="views"></div><div class="hint" id="hint"></div><div class="legend"><i style="background:#e3bfa4"></i>Anterior 앞면<i style="background:#7d839c;margin-left:6px"></i>Posterior 뒷면</div></div>
+<aside>
+<h1>환자 자세 시뮬레이터</h1><p class="sub">좌·우는 환자 기준입니다. 일반 체형 모형이라 개인별 가동범위는 반영되지 않습니다.</p>
+<h2>Position</h2>
+<div class="row"><select id="pos"><option value="supine">Supine</option><option value="prone">Prone</option><option value="latL">Left lateral decubitus</option><option value="latR">Right lateral decubitus</option></select>
+<select id="head"><option value="1">Head first</option><option value="0">Feet first</option></select></div>
+<label class="ck"><input type="checkbox" id="tintck" checked>앞면·뒷면 색 구분</label>
+<h2>자세 프리셋</h2><div class="row" id="presets"></div>
+<label class="ck"><input type="checkbox" id="sym">좌우 연동(한쪽을 움직이면 반대쪽도 같이)</label>
+<h2>템플릿(저장한 자세)</h2>
+<div class="row"><input type="text" id="tname" placeholder="템플릿 이름" style="flex:1;min-width:0"><button id="tsave">현재 자세 저장</button></div>
+<label class="ck"><input type="checkbox" id="tmk" checked>색칠한 부위도 함께 저장</label>
+<div id="tlist"></div>
+<details><summary>내보내기 · 가져오기(동료와 공유)</summary><textarea id="tio" rows="4" style="width:100%;margin-top:6px"></textarea><div class="row"><button id="texp">내보내기</button><button id="timp">가져오기</button></div><p class="sub" id="tmsg"></p></details>
+<h2>치료 부위 색칠</h2>
+<div class="row"><input type="color" id="mk" value="#ef4444" aria-label="색"><button id="bbrush" class="tool on">브러시</button><button id="berase" class="tool">지우개</button></div>
+<div class="ax" style="grid-template-columns:70px 1fr 44px"><span>크기</span><input type="range" id="bsz" min="1" max="10" step=".5" value="3"><output id="bszo">3cm</output></div>
+<div class="row"><button id="bundo">되돌리기</button><button id="bclr">모두 지우기</button></div>
+<p class="sub" style="margin-top:8px">화면 왼쪽 위의 “색칠” 버튼을 누른 뒤 몸 위를 드래그하세요. 큰 부위는 크기를 키우면 빨리 칠해져요.</p>
+</aside></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D=Math.PI/180,$=id=>document.getElementById(id),SKIN=0xe3bfa4;
+const stage=$('stage'),renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+stage.appendChild(renderer.domElement);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;const cv=renderer.domElement;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.05,50);
+scene.add(new THREE.HemisphereLight(0xffffff,0x778899,.6));
+const dl=new THREE.DirectionalLight(0xfff1e6,.95);dl.position.set(2,3.5,2);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);Object.assign(dl.shadow.camera,{left:-2,right:2,top:2,bottom:-2,far:12});dl.shadow.radius=4;dl.shadow.bias=-.0004;scene.add(dl);
+const fl=new THREE.DirectionalLight(0xbcd0ff,.35);fl.position.set(-3,1.5,1);scene.add(fl);const rl=new THREE.DirectionalLight(0xffe2cc,.5);rl.position.set(-1,2,-3);scene.add(rl);
+const grid=new THREE.GridHelper(6,24,0x8899aa,0xaab4bc);grid.position.y=-.5;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
+const couch=new THREE.Mesh(new THREE.BoxGeometry(.5,.05,2.4),new THREE.MeshStandardMaterial({color:0x5b6b75,roughness:.8}));couch.position.y=-.025;couch.receiveShadow=true;scene.add(couch);
+
+const yaw=new THREE.Group(),roll=new THREE.Group(),body=new THREE.Group();scene.add(yaw);yaw.add(roll);roll.add(body);
+const meshes=[],regions={},marked=new Set(),J=[];
+const mat=()=>new THREE.MeshPhysicalMaterial({color:SKIN,roughness:.5,clearcoat:.12,clearcoatRoughness:.6});
+const NP=96,PAL=[new THREE.Color(0xef4444)],palU={value:Array.from({length:8},()=>new THREE.Color(0,0,0))};palU.value[0].copy(PAL[0]);
+function palIdx(hex){const c=new THREE.Color(hex);let i=PAL.findIndex(p=>p.getHex()==c.getHex());if(i<0){if(PAL.length<8){PAL.push(c);i=PAL.length-1}else{let bd=9;PAL.forEach((p,k)=>{const d=Math.abs(p.r-c.r)+Math.abs(p.g-c.g)+Math.abs(p.b-c.b);if(d<bd){bd=d;i=k}})}}if(PAL[i].getHex()==c.getHex())palU.value[i].copy(c);return i}
+function addPaint(m){const u={dabs:{value:Array.from({length:NP},()=>new THREE.Vector4())},dn:{value:0}};m.userData.pu=u;m.userData.dl=[];
+ m.material.onBeforeCompile=sh=>{sh.uniforms.dabs=u.dabs;sh.uniforms.dn=u.dn;sh.uniforms.pal=palU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLp=position;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLp;\nuniform vec4 dabs['+NP+'];\nuniform vec3 pal[8];\nuniform int dn;')
+   .replace('#include <color_fragment>','#include <color_fragment>\nfor(int i=0;i<'+NP+';i++){if(i>=dn)break;vec4 q=dabs[i];float ci=floor(q.w/100.+.001);float rad=q.w-ci*100.;float a=1.-smoothstep(rad*.65,rad,distance(vLp,q.xyz));vec3 pc=pal[0];for(int k=1;k<8;k++){if(float(k)<=ci+.5)pc=pal[k];}diffuseColor.rgb=mix(diffuseColor.rgb,pc,a*.9);}')};
+ m.material.customProgramCacheKey=()=>'paintdab'}
+function syncM(m){const u=m.userData.pu,d=m.userData.dl;for(let i=0;i<NP;i++)i<d.length?u.dabs.value[i].copy(d[i]):u.dabs.value[i].set(0,0,0,0);u.dn.value=d.length}
+function tint(g){const n=g.attributes.normal,c=new Float32Array(n.count*3);for(let i=0;i<n.count;i++){const t=Math.max(0,Math.min(1,(n.getZ(i)+.3)/.6)),s=t*t*(3-2*t);c[i*3]=.55+.45*s;c[i*3+1]=.68+.32*s;c[i*3+2]=.95+.05*s}g.setAttribute('color',new THREE.BufferAttribute(c,3))}
+function reg(m,k,p){addPaint(m);tint(m.geometry);m.material.vertexColors=true;m.castShadow=m.receiveShadow=true;m.userData.r=k;(regions[k]=regions[k]||[]).push(m);meshes.push(m);p.add(m);return m}
+function ell(k,x,y,z,sx,sy,sz,p){const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),mat());m.scale.set(sx,sy,sz);m.position.set(x,y,z);return reg(m,k,p)}
+function seg(k,p,len,r1,r2){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,28,1),mat());m.position.y=-len/2;reg(m,k,p);reg(new THREE.Mesh(new THREE.SphereGeometry(r1,28,18),mat()),k,p)}
+function joint(id,label,obj,order,axes,tip,dr,rg){obj.rotation.order=order;J.push({id,label,obj,axes:axes.map(a=>({...a,v:0})),tip,dr,rg,ui:[],out:[]})}
+
+/* 단면을 이어 만드는 인체 곡면: 행 = [y, 좌우반폭, 앞반경, 뒤반경, 중심z] */
+function cr(a,b,c,d,t){return .5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)}
+function dense(tab,S){const m=tab.length,out=[];for(let i=0;i<=(m-1)*S;i++){const u=i/S,k=Math.min(Math.floor(u),m-2),t=u-k,r=[];for(let c=0;c<5;c++){const g=q=>tab[Math.max(0,Math.min(m-1,q))][c];r.push(cr(g(k-1),g(k),g(k+1),g(k+2),t))}out.push(r)}return out}
+function mk(rows,M=40){const a0=rows[0],a1=rows[rows.length-1],cap=r=>[r[0],.001,.001,.001,r[4]];rows=[cap(a0),...rows,cap(a1)];
+ const pos=[],idx=[],R=rows.length,up=rows[R-1][0]>rows[0][0];
+ rows.forEach(([y,rx,zf,zb,cz])=>{for(let j=0;j<M;j++){const a=j/M*Math.PI*2,s=Math.sin(a);pos.push(rx*Math.cos(a),y,cz+(s>0?zf:zb)*s)}});
+ for(let r=0;r<R-1;r++)for(let j=0;j<M;j++){const a=r*M+j,b=r*M+(j+1)%M,c=(r+1)*M+j,d=(r+1)*M+(j+1)%M;up?idx.push(a,c,b,b,c,d):idx.push(a,b,c,b,d,c)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+const lb=(k,tab,p,S=4)=>reg(new THREE.Mesh(mk(dense(tab,S)),mat()),k,p);
+
+const TS=5,TD=dense([[-.14,.11,.075,.085,0],[-.08,.165,.095,.125,0],[-.02,.17,.09,.115,0],[.05,.155,.085,.1,0],[.15,.135,.09,.085,0],[.27,.15,.098,.09,0],[.36,.17,.108,.095,0],[.43,.183,.118,.1,0],[.49,.19,.1,.095,0],[.535,.15,.07,.07,0],[.575,.065,.055,.055,0]],TS);
+const sl=(a,b)=>TD.slice(a*TS,b*TS+1);
+[['pelvis',0,3],['abdomen',3,5],['chest',5,10]].forEach(([k,a,b])=>reg(new THREE.Mesh(mk(sl(a,b)),mat()),k,body));
+ell('chest',.075,.42,.09,.07,.055,.03,body);ell('chest',-.075,.42,.09,.07,.055,.03,body);
+const nk=new THREE.Group();nk.position.y=.55;body.add(nk);
+lb('neck',[[0,.052,.052,.054,0],[.06,.047,.048,.05,0],[.1,.046,.047,.049,0]],nk,3);
+const hd=ell('head',0,.14,.01,.085,.105,.1,nk);ell('head',0,.13,.108,.014,.02,.02,nk);
+ell('head',0,.085,.04,.06,.055,.066,nk);ell('head',.086,.14,0,.011,.028,.02,nk);ell('head',-.086,.14,0,.011,.028,.02,nk);
+[-1,1].forEach(s=>{ell('head',.032*s,.152,.088,.011,.007,.006,nk).userData.base=0x2a2a2a});
+const hr=new THREE.Mesh(new THREE.SphereGeometry(1,24,14,0,Math.PI*2,0,Math.PI*.58),mat());hr.material.side=THREE.DoubleSide;hr.scale.set(.092,.11,.106);hr.position.set(0,.147,-.008);hr.rotation.x=-.45;reg(hr,'head',nk).userData.base=0x3a2c25;
+joint('nk','목',nk,'ZXY',[{k:'x',s:1,n:'숙임(+) / 젖힘(−)',min:-45,max:45},{k:'z',s:-1,n:'좌우 기울임',min:-40,max:40},{k:'y',s:1,n:'회전(좌+)',min:-70,max:70}],hd,[0,1],['head','neck']);
+const UA=[[0,.05,.05,.05,0],[-.04,.058,.056,.054,0],[-.1,.056,.054,.05,0],[-.17,.05,.055,.044,.004],[-.24,.042,.044,.04,0],[-.3,.036,.037,.036,0]];
+const FA=[[0,.037,.04,.035,0],[-.06,.042,.044,.04,0],[-.14,.036,.036,.032,0],[-.21,.028,.028,.026,0],[-.27,.025,.02,.02,0]];
+const TH=[[0,.085,.082,.088,0],[-.1,.088,.085,.088,0],[-.2,.078,.076,.078,0],[-.32,.064,.062,.062,0],[-.42,.05,.052,.05,0]];
+const SH=[[0,.05,.05,.052,0],[-.1,.056,.054,.062,-.006],[-.2,.047,.046,.054,-.004],[-.32,.036,.034,.036,0],[-.4,.03,.03,.032,0]];
+for(const S of ['L','R']){const sx=S=='L'?1:-1,side=S=='L'?'좌':'우';
+ const sh=new THREE.Group();sh.position.set(.205*sx,.5,0);body.add(sh);lb('upperArm_'+S,UA,sh);ell('upperArm_'+S,0,-.01,0,.056,.058,.056,sh);
+ const el=new THREE.Group();el.position.y=-.3;sh.add(el);lb('forearm_'+S,FA,el);ell('forearm_'+S,0,0,0,.037,.037,.037,el);
+ const wr=new THREE.Group();wr.position.y=-.27;el.add(wr);ell('hand_'+S,0,-.06,0,.037,.066,.017,wr);
+ const hp=new THREE.Group();hp.position.set(.09*sx,-.07,0);body.add(hp);lb('thigh_'+S,TH,hp);ell('thigh_'+S,0,0,0,.082,.082,.082,hp);
+ const kn=new THREE.Group();kn.position.y=-.42;hp.add(kn);lb('shin_'+S,SH,kn);ell('shin_'+S,0,0,0,.05,.05,.05,kn);ell('thigh_'+S,0,0,.045,.04,.04,.028,kn);
+ const an=new THREE.Group();an.position.y=-.4;kn.add(an);
+ ell('foot_'+S,0,-.05,.04,.046,.036,.115,an);ell('foot_'+S,0,-.04,-.03,.04,.042,.05,an);
+ const tz=new THREE.Group();tz.position.set(0,-.058,.12);an.add(tz);[.045,.04,.037,.033,.028].forEach((L,i)=>{ell('toe_'+S,(-.026+.013*i)*sx,0,L/2,[.0105,.008,.0075,.007,.0065][i],.0085,L/2,tz)});const te=new THREE.Group();te.position.z=.045;tz.add(te);
+ joint('sh'+S,side+' 어깨',sh,'ZXY',[{k:'x',s:-1,n:'굴곡(+) / 신전(−)',min:-40,max:180},{k:'z',s:sx,n:'외전(+) / 내전(−)',min:-40,max:180},{k:'y',s:sx,n:'외회전(+) / 내회전(−)',min:-90,max:90}],el,[0,1],['upperArm_'+S]);
+ joint('el'+S,side+' 팔꿈치',el,'XYZ',[{k:'x',s:-1,n:'굽힘',min:0,max:150}],wr,[0],['forearm_'+S,'hand_'+S]);
+ joint('hp'+S,side+' 고관절',hp,'ZXY',[{k:'x',s:-1,n:'굴곡(+) / 신전(−)',min:-30,max:120},{k:'z',s:sx,n:'외전(+) / 내전(−)',min:-30,max:60},{k:'y',s:sx,n:'외회전(+) / 내회전(−)',min:-45,max:60}],kn,[0,1],['thigh_'+S]);
+ joint('kn'+S,side+' 무릎',kn,'XYZ',[{k:'x',s:1,n:'굽힘',min:0,max:145}],an,[0],['shin_'+S,'foot_'+S]);
+ joint('to'+S,side+' 발가락',tz,'XYZ',[{k:'x',s:1,n:'굴곡(+) / 신전(−)',min:-40,max:60}],te,[0],['toe_'+S]);
+ const fg=new THREE.Group();fg.position.y=-.115;wr.add(fg);const pips=[];
+ [-.024,-.008,.008,.024].forEach((fx,i)=>{const L1=[.04,.045,.043,.035][i],g=new THREE.Group();g.position.x=fx;fg.add(g);seg('finger_'+S,g,L1,.0075,.0068);const pp=new THREE.Group();pp.position.y=-L1;g.add(pp);seg('finger_'+S,pp,L1*.8,.0066,.006);pips.push(pp)});
+ const tp=new THREE.Group();tp.position.y=-.036;pips[1].add(tp);
+ joint('fg'+S,side+' 손가락(2–5)',fg,'XYZ',[{k:'x',s:-1,n:'굴곡',min:0,max:90}],tp,[0],['finger_'+S]);J[J.length-1].after=()=>pips.forEach(p=>p.rotation.x=fg.rotation.x*1.1);
+ const th=new THREE.Group();th.position.set(.03*sx,-.07,0);wr.add(th);const tb=new THREE.Group();tb.rotation.z=sx*.4;th.add(tb);seg('thumb_'+S,tb,.04,.0085,.0075);
+ const tj=new THREE.Group();tj.position.y=-.04;tb.add(tj);seg('thumb_'+S,tj,.032,.0075,.0065);const tt=new THREE.Group();tt.position.y=-.034;tj.add(tt);
+ joint('th'+S,side+' 엄지',th,'ZXY',[{k:'x',s:-1,n:'굴곡',min:0,max:70},{k:'z',s:sx,n:'외전(+) / 내전(−)',min:-10,max:50}],tt,[0,1],['thumb_'+S]);J[J.length-1].after=()=>tj.rotation.x=th.rotation.x*.8;
+}
+/* 관절에 나타나는 회전 링: 빨강=굴곡·신전(x), 초록=외전·내전(z), 파랑=회전(y) */
+const RAD={sh:.13,hp:.15,el:.09,kn:.1,nk:.12,fg:.05,th:.045,to:.04},AC={x:0xef4444,z:0x22c55e,y:0x3b82f6};
+J.forEach(j=>{const r=RAD[j.id.slice(0,2)],root=new THREE.Group();root.position.copy(j.obj.position);j.obj.parent.add(root);root.visible=false;j.root=root;j.rings=[];j.gc={};let par=root;
+ j.obj.rotation.order.toLowerCase().split('').forEach(k=>{const g=new THREE.Group();par.add(g);j.gc[k]=g;par=g;const i=j.axes.findIndex(a=>a.k==k);if(i<0)return;
+  const m=new THREE.Mesh(new THREE.TorusGeometry(r,r*.06,8,56),new THREE.MeshBasicMaterial({color:AC[k],depthTest:false,transparent:true,opacity:.9}));m.renderOrder=999;
+  if(k=='x')m.rotation.y=Math.PI/2;if(k=='y')m.rotation.x=-Math.PI/2;m.userData={j,i};g.add(m);j.rings.push(m)})});
+const sym=$('sym');let sel=null,mode='pose';
+function setV(j,i,v,useSym){const a=j.axes[i];a.v=+v;j.axes.forEach(x=>j.obj.rotation[x.k]=x.s*x.v*D);if(j.after)j.after();if(j.gc)for(const k in j.gc)j.gc[k].rotation[k]=j.obj.rotation[k];j.ui[i].value=v;j.out[i].textContent=Math.round(v)+'°';
+ if(useSym&&sym.checked&&/^(sh|el|hp|kn|to|fg|th)[LR]$/.test(j.id)){const p=J.find(x=>x.id==j.id.slice(0,2)+(j.id[2]=='L'?'R':'L'));if(p)setV(p,i,v,false)}}
+const jp=$('joints');
+J.forEach(j=>{const d=j.det=document.createElement('details');d.innerHTML='<summary>'+j.label+'</summary>';
+ j.axes.forEach((a,i)=>{const r=document.createElement('div');r.className='ax';r.innerHTML='<span>'+a.n+'</span><input type="range" min="'+a.min+'" max="'+a.max+'" value="0"><output>0°</output>';
+  j.ui[i]=r.children[1];j.out[i]=r.children[2];r.children[1].addEventListener('input',e=>setV(j,i,e.target.value,true));d.appendChild(r)})});
+const P={'차렷(팔 옆)':{},'양팔 올림':{shL:[165,0,0],shR:[165,0,0],elL:[30],elR:[30]},'좌팔만 올림':{shL:[165,0,0],elL:[30]},'우팔만 올림':{shR:[165,0,0],elR:[30]},'팔 외전 90°':{shL:[0,90,0],shR:[0,90,0]},'개구리 자세':{hpL:[40,45,35],hpR:[40,45,35],knL:[70],knR:[70]},'주먹':{fgL:[85],fgR:[85],thL:[45,0],thR:[45,0]},'무릎 굽힘':{hpL:[30],hpR:[30],knL:[50],knR:[50]}};
+function pose(p){J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));for(const id in p){const j=J.find(x=>x.id==id);if(j)p[id].forEach((v,i)=>setV(j,i,v,false))}}
+for(const n in P){const b=document.createElement('button');b.textContent=n;b.onclick=()=>pose(P[n]);$('presets').appendChild(b)}
+function posture(){const p=$('pos').value,hf=$('head').value=='1';
+ body.rotation.x=p=='prone'?Math.PI/2:-Math.PI/2;roll.rotation.z=p=='latL'?-Math.PI/2:p=='latR'?Math.PI/2:0;
+ yaw.rotation.y=(hf==(p!='prone'))?0:Math.PI;yaw.position.y=p.startsWith('lat')?.2:.125}
+$('pos').onchange=$('head').onchange=posture;posture();
+
+let brush=3,erase=false,full=false;const undo=[];
+const bc=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xef4444,transparent:true,opacity:.35,depthWrite:false}));bc.visible=false;scene.add(bc);
+function paint(){for(const k in regions)regions[k].forEach(m=>{const s=sel&&sel.rg.includes(k);m.material.color.set(s?0x7dd3fc:(m.userData.base||SKIN));m.material.emissive.set(s?0x38bdf8:0x000000);m.material.emissiveIntensity=s?.2:0})}
+function setSel(j){J.forEach(o=>o.root.visible=false);sel=j;if(j)j.root.visible=true;paint()}
+function getPaint(){const pt={};meshes.forEach((m,i)=>{const d=m.userData.dl;if(d.length)pt[i]=d.flatMap(v=>[+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4),+v.w.toFixed(4)])});return{pt,pc:PAL.map(c=>'#'+c.getHexString())}}
+function setPaint(o){meshes.forEach(m=>m.userData.dl=[]);if(o&&o.pt){const map=(o.pc||[]).map(hx=>palIdx(hx));for(const i in o.pt){const m=meshes[i];if(!m)continue;const a=o.pt[i],d=[];for(let q=0;q<a.length;q+=4){const ci=Math.floor(a[q+3]/100+.001),rad=a[q+3]-ci*100;d.push(new THREE.Vector4(a[q],a[q+1],a[q+2],(map[ci]||0)*100+rad))}m.userData.dl=d.slice(0,NP)}}meshes.forEach(syncM)}
+function paintAt(pw,hm){const rw=brush/100,ci=palIdx($('mk').value),sc=new THREE.Vector3();
+ meshes.forEach(m=>{const lp=m.worldToLocal(pw.clone());m.getWorldScale(sc);const rl=rw/((sc.x+sc.y+sc.z)/3);
+  if(m!==hm){const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(lp.distanceTo(g.boundingSphere.center)>g.boundingSphere.radius+rl)return;
+   const pa=g.attributes.position.array,r2=rl*rl*1.2;let n=false;for(let i=0;i<pa.length;i+=3){const dx=pa[i]-lp.x,dy=pa[i+1]-lp.y,dz=pa[i+2]-lp.z;if(dx*dx+dy*dy+dz*dz<r2){n=true;break}}if(!n)return}
+  const d=m.userData.dl;
+  if(erase){const keep=d.filter(v=>Math.hypot(v.x-lp.x,v.y-lp.y,v.z-lp.z)>rl*1.15);if(keep.length!=d.length){m.userData.dl=keep;syncM(m)}return}
+  if(d.length>=NP){full=true;return}
+  if(d.some(v=>Math.floor(v.w/100+.001)==ci&&Math.hypot(v.x-lp.x,v.y-lp.y,v.z-lp.z)<rl*.35))return;
+  d.push(new THREE.Vector4(lp.x,lp.y,lp.z,ci*100+rl));syncM(m)});
+ if(full){full=false;$('hint').textContent='이 부위는 더 칠할 수 없습니다. 크기를 키워서 칠해 보세요.'}}
+function tools(){$('bbrush').classList.toggle('on',!erase);$('berase').classList.toggle('on',erase)}
+$('bbrush').onclick=()=>{erase=false;tools();setMode('paint')};$('berase').onclick=()=>{erase=true;tools();setMode('paint')};
+$('mk').oninput=()=>{erase=false;tools();setMode('paint')};
+$('bsz').oninput=e=>{brush=+e.target.value;$('bszo').textContent=brush+'cm'};
+$('bundo').onclick=()=>{if(undo.length)setPaint(undo.pop())};
+$('bclr').onclick=()=>{undo.push(getPaint());setPaint(null)};
+
+let az=.9,el=.6,dist=3.4;const tg=new THREE.Vector3(0,.2,0);
+const VIEWS={'위에서':[0,1.45],'옆에서':[Math.PI/2,.12],'한쪽 끝에서':[0,.15],'반대쪽 끝에서':[Math.PI,.15]};
+for(const n in VIEWS){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{[az,el]=VIEWS[n]};$('views').appendChild(b)}
+let drag=null;const ray=new THREE.Raycaster();
+const J2R={};J.forEach(j=>j.rg.forEach(k=>J2R[k]=j));
+function ndc(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height*2-1)}}
+function hit(e){ray.setFromCamera(ndc(e),cam);return ray.intersectObjects(meshes)[0]}
+function ringHit(e){if(mode!='pose'||!sel)return null;ray.setFromCamera(ndc(e),cam);return ray.intersectObjects(sel.rings)[0]}
+function scr(o){const v=new THREE.Vector3();o.getWorldPosition(v);v.project(cam);const r=cv.getBoundingClientRect();return[(v.x+1)/2*r.width,(1-v.y)/2*r.height]}
+function ikStep(j,mx,my){for(let it=0;it<3;it++){const p=scr(j.tip),ex=mx-p[0],ey=my-p[1];if(Math.hypot(ex,ey)<1)break;
+ const cols=j.dr.map(i=>{const v0=j.axes[i].v;setV(j,i,v0+2,false);body.updateMatrixWorld(true);const q=scr(j.tip);setV(j,i,v0,false);body.updateMatrixWorld(true);return[(q[0]-p[0])/2,(q[1]-p[1])/2]});
+ let d;if(cols.length==1){const c=cols[0];d=[(c[0]*ex+c[1]*ey)/(c[0]*c[0]+c[1]*c[1]+1)]}else{const[a,b]=cols,m11=a[0]*a[0]+a[1]*a[1]+1,m12=a[0]*b[0]+a[1]*b[1],m22=b[0]*b[0]+b[1]*b[1]+1,r1=a[0]*ex+a[1]*ey,r2=b[0]*ex+b[1]*ey,dt=m11*m22-m12*m12;d=[(m22*r1-m12*r2)/dt,(m11*r2-m12*r1)/dt]}
+ j.dr.forEach((i,k)=>{const a=j.axes[i];setV(j,i,Math.max(a.min,Math.min(a.max,a.v+Math.max(-25,Math.min(25,d[k])))),true)});body.updateMatrixWorld(true)}}
+function stroke(hh){const r=brush/100;if(drag.last&&drag.last.distanceTo(hh.point)<r*.7)return;drag.last=hh.point.clone();paintAt(hh.point,hh.object)}
+function cursorAt(hh){bc.visible=!!hh;if(hh){bc.position.copy(hh.point);bc.scale.setScalar(brush/100);bc.material.color.set(erase?'#ffffff':$('mk').value)}}
+cv.addEventListener('pointerdown',e=>{
+ if(mode=='paint'){const hh=hit(e);if(hh){undo.push(getPaint());if(undo.length>20)undo.shift();drag={paint:1,last:null};stroke(hh)}else drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);return}
+ const rh=ringHit(e);
+ if(rh){const r=cv.getBoundingClientRect(),c=scr(sel.root);drag={rj:sel,i:rh.object.userData.i,ring:rh.object,vx:e.clientX-r.left-c[0],vy:-(e.clientY-r.top-c[1]),sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);return}
+ const h=hit(e),j=h&&J2R[h.object.userData.r];drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,j};if(j&&j!==sel)setSel(j);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag){if(mode=='pose'){const h=ringHit(e)||hit(e);cv.style.cursor=h&&(h.object.userData.j||J2R[h.object.userData.r])?'pointer':'grab'}else cursorAt(hit(e));return}
+ if(drag.paint){const hh=hit(e);cursorAt(hh);if(hh)stroke(hh);return}
+ if(drag.rj){const r=cv.getBoundingClientRect(),c=scr(drag.rj.root),vx=e.clientX-r.left-c[0],vy=-(e.clientY-r.top-c[1]);
+  const ang=Math.atan2(drag.vx*vy-drag.vy*vx,drag.vx*vx+drag.vy*vy),ax=new THREE.Vector3(0,0,1).applyQuaternion(drag.ring.getWorldQuaternion(new THREE.Quaternion())),pv=new THREE.Vector3();drag.rj.root.getWorldPosition(pv);
+  const sg=ax.dot(cam.position.clone().sub(pv))>0?1:-1,a=drag.rj.axes[drag.i];setV(drag.rj,drag.i,Math.max(a.min,Math.min(a.max,a.v+sg*ang/D*a.s)),true);drag.vx=vx;drag.vy=vy;return}
+ if(drag.j){const r=cv.getBoundingClientRect();ikStep(drag.j,e.clientX-r.left,e.clientY-r.top);return}
+ bc.visible=false;az-=(e.clientX-drag.x)*.008;el=Math.max(-1.5,Math.min(1.5,el+(e.clientY-drag.y)*.008));drag.x=e.clientX;drag.y=e.clientY});
+cv.addEventListener('pointerup',e=>{if(drag&&!drag.rj&&!drag.j&&!drag.paint&&mode=='pose'&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<4){const h=hit(e);if(!h||!J2R[h.object.userData.r])setSel(null)}drag=null});
+cv.addEventListener('pointerleave',()=>{if(!drag)bc.visible=false});
+const mb={};function upd(){for(const m in mb)mb[m].classList.toggle('on',m==mode);$('hint').textContent=mode=='pose'?'부위를 클릭하면 회전 링이 나타납니다. 빨강: 굴곡·신전, 초록: 외전·내전, 파랑: 회전. 링을 돌리거나 부위를 끌어 조절하고, 빈 곳을 드래그하면 시점이 회전합니다.':'원하는 부위를 드래그해서 색칠합니다. 빈 곳을 드래그하면 시점이 회전하고, 휠로 확대합니다.'}
+function setMode(m){mode=m;if(m!='pose')setSel(null);bc.visible=false;cv.style.cursor=m=='paint'?'crosshair':'grab';upd()}
+[['paint','색칠'],['pose','자세 조절']].forEach(([m,n])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>setMode(m);mb[m]=b;$('views').prepend(b)});upd();
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(1,Math.min(8,dist*(1+e.deltaY*.001)))},{passive:false});
+$('tintck').onchange=e=>{meshes.forEach(m=>{m.material.vertexColors=e.target.checked;m.material.needsUpdate=true});document.querySelector('.legend').style.display=e.target.checked?'flex':'none'};
+const TK='patientpose.templates.v1';let T=[];try{T=JSON.parse(localStorage.getItem(TK)||'[]')}catch(e){T=[]}
+function persist(){try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$('tmsg').textContent='이 브라우저에서는 저장이 막혀 있습니다. 내보내기로 텍스트를 보관하세요.'}}
+function snap(n){const v={};J.forEach(j=>{const a=j.axes.map(x=>x.v);if(a.some(x=>x))v[j.id]=a});return{n,pos:$('pos').value,head:$('head').value,v,p:$('tmk').checked?getPaint():null}}
+function applyT(t){$('pos').value=t.pos;$('head').value=t.head;posture();pose(t.v);if(t.p){undo.push(getPaint());setPaint(t.p)}paint()}
+function renderT(){const b=$('tlist');b.innerHTML='';if(!T.length){b.innerHTML='<p class="sub">저장된 템플릿이 없습니다.</p>';return}
+ T.forEach((t,i)=>{const r=document.createElement('div');r.className='row tr';const n=document.createElement('span');n.textContent=t.n;n.style.flex='1';const l=document.createElement('button');l.textContent='불러오기';l.onclick=()=>applyT(t);const d=document.createElement('button');d.textContent='삭제';d.onclick=()=>{T.splice(i,1);persist();renderT()};r.append(n,l,d);b.appendChild(r)})}
+$('tsave').onclick=()=>{const n=$('tname').value.trim()||('템플릿 '+(T.length+1)),s=snap(n),k=T.findIndex(x=>x.n==n);k>=0?T[k]=s:T.push(s);persist();renderT();$('tname').value='';$('tmsg').textContent='“'+n+'” 저장했습니다.'};
+$('texp').onclick=()=>{$('tio').value=JSON.stringify(T);$('tio').select();$('tmsg').textContent='위 텍스트를 복사해 동료에게 전달하세요.'};
+$('timp').onclick=()=>{try{const a=JSON.parse($('tio').value);if(!Array.isArray(a))throw 0;let c=0;a.forEach(s=>{if(s&&s.n&&s.v){const k=T.findIndex(x=>x.n==s.n);k>=0?T[k]=s:T.push(s);c++}});persist();renderT();$('tmsg').textContent=c+'개 가져왔습니다.'}catch(e){$('tmsg').textContent='형식이 맞지 않습니다. 내보내기로 만든 텍스트를 붙여넣어 주세요.'}};
+renderT();
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+(function loop(){cam.position.set(tg.x+dist*Math.cos(el)*Math.sin(az),tg.y+dist*Math.sin(el),tg.z+dist*Math.cos(el)*Math.cos(az));cam.lookAt(tg);renderer.render(scene,cam);requestAnimationFrame(loop)})();
+</script></body></html>
