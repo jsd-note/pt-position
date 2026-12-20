@@ -81,7 +81,8 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 .pad button{background:rgba(60,66,72,.9);border-color:#5f666d;color:#e5e9ec}
 .num{width:52px;padding:1px 4px;font:inherit;font-size:11.5px;color:var(--ink);background:#1c1f22;border:1px solid #565d64;border-radius:2px;text-align:right}
 .drop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px;border:1px dashed #5b6168;border-radius:2px;font-size:11px;color:var(--mute)}.drop.on{border-color:#5b95db;background:rgba(47,111,191,.12)}
-#phcv{display:block;width:100%;margin-top:6px;border:1px solid #454b51;background:#000}#phapply:not(:disabled){background:var(--acc);border-color:#5b95db;color:#fff}
+#phcv.big{position:fixed;left:336px;top:96px;width:min(760px,calc(100vw - 360px));max-height:calc(100vh - 110px);object-fit:contain;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.7);border-color:#7f98b3}
+#phcv{touch-action:none;display:block;width:100%;margin-top:6px;border:1px solid #454b51;background:#000}#phapply:not(:disabled){background:var(--acc);border-color:#5b95db;color:#fff}
 .ori{position:absolute;left:6px;bottom:6px;width:100px;height:100px;border:1px solid #3c4247;pointer-events:none}
 #load{color:#9aa3aa!important}
 </style></head><body>
@@ -104,10 +105,10 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 </section>
 <section class="sec" id="phsec"><h2>Pose from Photo</h2>
 <div class="drop" id="phdrop"><input type="file" id="phfile" accept="image/*" hidden><button id="phpick">Choose photo</button><span>또는 사진을 끌어놓거나 Ctrl+V로 붙여넣기</span></div>
-<p class="sub" style="margin:4px 0">사진은 이 브라우저 안에서만 읽고 어디에도 보내지 않아요. 처음 한 번은 자세 인식 프로그램(약 15MB)을 내려받아요.</p>
+<p class="sub" style="margin:4px 0">사진은 이 브라우저 안에서만 읽고 어디에도 보내지 않아요. 점이 틀리면 사진 위에서 끌어 고칠 수 있어요(Enlarge로 크게). 처음 한 번은 자세 인식 프로그램(약 15MB)을 내려받아요.</p>
 <div id="phbox" hidden><canvas id="phcv"></canvas><p class="sub" id="phmsg" style="margin:4px 0"></p>
 <label class="ck"><input type="checkbox" id="phpos">Position도 사진대로 바꾸기 <span id="phpd" style="color:var(--mute)"></span></label>
-<div class="row"><button id="phapply" class="tool" disabled>Apply pose</button><button id="phclear">Clear</button></div></div>
+<div class="row"><button id="phapply" class="tool" disabled>Apply pose</button><button id="phalt" hidden title="사진을 다른 방향으로 돌려 읽은 결과로 바꿔요">Other result</button><button id="phbig">Enlarge</button><button id="phclear">Clear</button></div></div>
 <p class="sub" id="phst" style="margin:2px 0 0"></p>
 </section>
 <section class="sec"><h2>Templates by Treatment Site</h2>
@@ -498,7 +499,15 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
  const st=t=>$('phst').textContent=t;
  function loadMP(){if(mpP)return mpP;mpP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=MPB+'pose.js';sc.crossOrigin='anonymous';sc.onload=()=>{try{const p=new window.Pose({locateFile:f=>MPB+f});p.setOptions({modelComplexity:1,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:.3,minTrackingConfidence:.3});
    const to=setTimeout(()=>rej(new Error('timeout')),90000);p.initialize().then(()=>{clearTimeout(to);mp=p;res(p)},e=>{clearTimeout(to);rej(e)})}catch(e){rej(e)}};sc.onerror=()=>rej(new Error('script'));document.head.appendChild(sc)});mpP.catch(()=>{mpP=null});return mpP}
- async function detect(img){const p=await loadMP();let out=null;p.onResults(r=>out=r);await p.send({image:img});return out}
+ /* 누운 사진은 세워서 읽는 편이 정확해서, 0·90·180·270도로 돌려 읽고 몸 관절이 가장 또렷한 결과를 고릅니다 */
+ const KEY=[11,12,13,14,15,16,23,24,25,26,27,28];
+ async function detect(img){const p=await loadMP(),W0=img.naturalWidth||img.width,H0=img.naturalHeight||img.height,sc=Math.min(1,1280/Math.max(W0,H0)),Wd=Math.round(W0*sc),Hd=Math.round(H0*sc);let best=null;const tried=[],cands=[];
+  for(const r of (window.__photo&&window.__photo.forceRot!=null?[window.__photo.forceRot]:[0,90,180,270])){const c=document.createElement('canvas'),sw=r%180?Hd:Wd,sh=r%180?Wd:Hd;c.width=sw;c.height=sh;const m=new DOMMatrix().translate(sw/2,sh/2).rotate(r).translate(-Wd/2,-Hd/2),g=c.getContext('2d');g.setTransform(m);g.drawImage(img,0,0,Wd,Hd);
+   let out=null;p.onResults(q=>out=q);if(p.reset)p.reset();await p.send({image:c});if(!out||!out.poseLandmarks||!out.poseWorldLandmarks){tried.push([r,0]);continue}
+   const mi=m.inverse(),cs=Math.cos(r*D),sn=Math.sin(r*D);
+   const lm=out.poseLandmarks.map(q=>{const o=mi.transformPoint(new DOMPoint(q.x*sw,q.y*sh));const x=o.x/Wd,y=o.y/Hd,inF=x>-.02&&x<1.02&&y>-.02&&y<1.02;return{x,y,z:q.z,visibility:inF?(q.visibility||0):0}});
+   const score=KEY.reduce((a,i)=>a+lm[i].visibility,0)/KEY.length;tried.push([r,+score.toFixed(2)]);const w=out.poseWorldLandmarks.map(q=>({x:q.x*cs+q.y*sn,y:-q.x*sn+q.y*cs,z:q.z}));cands.push({lm,w,rot:r,score});if(best&&score<=best.score+.005)continue;best={lm,w,rot:r,score}}
+  if(best){best.tried=tried;best.cands=cands.sort((a,b)=>(b===best)-(a===best)||b.score-a.score)}return best}
  const vis=(i)=>PH.lm[i].visibility||0,W=i=>{const a=PH.w[i];return new THREE.Vector3(a.x,a.y,a.z)};
  function frame(Ls,Rs,Lh,Rh,ear,nose,hips){const L=Ls.clone().sub(Rs);if(hips)L.add(Lh.clone().sub(Rh));L.normalize();const sm=Ls.clone().add(Rs).multiplyScalar(.5),U0=hips?sm.clone().sub(Lh.clone().add(Rh).multiplyScalar(.5)):ear.clone().sub(sm);
   const U=U0.addScaledVector(L,-U0.dot(L)).normalize(),F=new THREE.Vector3().crossVectors(L,U);if(nose&&nose.clone().sub(ear).dot(F)<0)F.negate();return{L,U,F}}
@@ -539,22 +548,37 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
   const up=new THREE.Vector3(0,-1,0),f=d.fr.F.dot(up),l=d.fr.L.dot(up);if(f>.45)return'supine';if(f<-.45)return'prone';if(l>.45)return'latR';if(l<-.45)return'latL';return null}
  const E=[[11,12],[11,13],[13,15],[15,19],[15,17],[12,14],[14,16],[16,20],[16,18],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32],[7,0],[8,0]];
  function draw(){const c=$('phcv'),im=PH.img,w=Math.min(600,im.width),h=Math.round(w*im.height/im.width);c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(im,0,0,w,h);if(!PH.lm)return;g.lineWidth=Math.max(2,w/160);
-  E.forEach(([a,b])=>{const A=PH.lm[a],Bq=PH.lm[b],v=Math.min(A.visibility||0,Bq.visibility||0);g.globalAlpha=v>.5?1:.35;g.strokeStyle=(a%2&&b%2)?'#ff4d4d':(!(a%2)&&!(b%2)&&a>10)?'#4d9bff':'#ffd84d';g.beginPath();g.moveTo(A.x*w,A.y*h);g.lineTo(Bq.x*w,Bq.y*h);g.stroke()});g.globalAlpha=1}
+  E.forEach(([a,b])=>{const A=PH.lm[a],Bq=PH.lm[b],v=Math.min(A.visibility||0,Bq.visibility||0);g.globalAlpha=v>.5?1:.35;g.strokeStyle=(a%2&&b%2)?'#ff4d4d':(!(a%2)&&!(b%2)&&a>10)?'#4d9bff':'#ffd84d';g.beginPath();g.moveTo(A.x*w,A.y*h);g.lineTo(Bq.x*w,Bq.y*h);g.stroke()});g.globalAlpha=1;
+  const pr=Math.max(4,w/90);EP.forEach(i=>{const q=PH.lm[i],ok=(q.visibility||0)>.5;g.beginPath();g.arc(q.x*w,q.y*h,pr,0,7);g.fillStyle=i%2?'#ff4d4d':'#4d9bff';g.globalAlpha=ok?1:.45;g.fill();g.globalAlpha=1;g.lineWidth=PH.edited&&PH.edited.has(i)?3:1.5;g.strokeStyle=PH.edited&&PH.edited.has(i)?'#ffd84d':'#fff';g.stroke()})}
  async function useImage(file){if(!file||!/^image\//.test(file.type))return;const url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode()}catch(e){st('이 사진을 열 수 없어요.');return}
   PH={img:im,lm:null,w:null};FIT=null;$('phbox').hidden=false;$('phapply').disabled=true;$('phpd').textContent='';draw();$('phmsg').textContent='';st(mp?'자세를 읽는 중…':'자세 인식 프로그램을 내려받는 중… (처음 한 번)');
   let r;try{r=await detect(im)}catch(e){st('자세 인식 프로그램을 불러오지 못했어요. 이 미리보기 화면에서는 외부 파일을 받지 못하게 막혀 있을 수 있어요. 직접 배포한 사이트에서 써 보세요.');return}
-  if(!r||!r.poseLandmarks||!r.poseWorldLandmarks){st('사진에서 사람 자세를 찾지 못했어요. 몸 전체가 보이는 사진이면 더 잘 읽어요.');return}
-  PH.lm=r.poseLandmarks;PH.w=r.poseWorldLandmarks;draw();const d=photoDirs();const keep=J.map(j=>[j.id,j.axes.map(a=>a.v)]);FIT=fitPose(d);keep.forEach(([id,v])=>setJ(id,v));
+  if(!r){st('사진에서 사람 자세를 찾지 못했어요. 몸 전체가 보이는 사진이면 더 잘 읽어요. 점을 직접 놓을 수는 없어요.');return}
+  PH.cands=r.cands;PH.ci=0;useCand(0);$('phalt').hidden=r.cands.length<2;
+  st('자세를 읽었어요'+(r.rot?' (사진을 '+r.rot+'° 돌려 읽은 결과가 가장 또렷했어요)':'')+'. 점이 틀린 곳은 사진 위에서 끌어 고친 뒤 Apply pose를 누르세요.')}
+ function useCand(k){const c=PH.cands[k];PH.ci=k;PH.lm=c.lm.map(q=>({...q}));PH.w=c.w.map(q=>({...q}));PH.rot=c.rot;PH.score=c.score;PH.edited=new Set();draw();refit();$('phalt').textContent='Other result ('+(k+1)+'/'+PH.cands.length+')'}
+ function refit(){const d=photoDirs(),keep=J.map(j=>[j.id,j.axes.map(a=>a.v)]);FIT=fitPose(d);keep.forEach(([id,v])=>setJ(id,v));
   const gp=guessPos(d);FIT.pos=gp;$('phpd').textContent=gp?'(추정: '+$('pos').querySelector('option[value="'+gp+'"]').textContent+')':'(사진으로는 판단이 어려워 지금 설정 유지)';$('phpos').checked=!!gp;$('phpos').disabled=!gp;
-  $('phmsg').textContent=(FIT.mir.length?'안 보이는 '+FIT.mir.join(', ')+'은(는) 반대쪽과 같게 뒀어요. ':'')+(FIT.note.length?'잘 안 보이는 부위('+FIT.note.join(', ')+')는 곧게 둬요. ':'')+(d.hips?'':'골반이 안 보여 어깨·머리 기준으로 맞췄어요. ')+'허리·목·손가락은 사진에서 읽지 않아요.';
-  $('phapply').disabled=false;st('자세를 읽었어요. Apply pose를 누르면 모델에 적용돼요.')}
+  $('phmsg').textContent=(FIT.mir.length?'안 보이는 '+FIT.mir.join(', ')+'은(는) 반대쪽과 같게 뒀어요. ':'')+(FIT.note.length?'잘 안 보이는 부위('+FIT.note.join(', ')+')는 곧게 둬요. ':'')+(d.hips?'':'골반이 안 보여 어깨·머리 기준으로 맞췄어요. ')+'흐린 점은 확신이 낮은 점이에요. 허리·목·손가락은 읽지 않아요.';
+  $('phapply').disabled=false}
+ /* 사진 위 관절 점 끌어 고치기: 끈 만큼 3D 점도 같은 비율로 옮기고(깊이는 그대로), 고친 점은 확실한 점으로 씁니다 */
+ const EP=[11,12,13,14,15,16,17,18,19,20,23,24,25,26,27,28,31,32];let ed=null;
+ function pxScale(){const lm=PH.lm,w=PH.w,Wi=PH.img.naturalWidth,Hi=PH.img.naturalHeight;for(const [a,b] of [[11,12],[23,24],[11,23],[12,24]]){const dp=Math.hypot((lm[a].x-lm[b].x)*Wi,(lm[a].y-lm[b].y)*Hi),dw=Math.hypot(w[a].x-w[b].x,w[a].y-w[b].y);if(dp>5&&dw>.02)return dw/dp}return .002}
+ const cvp=e=>{const c=$('phcv'),r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+ $('phcv').addEventListener('pointerdown',e=>{if(!PH||!PH.lm)return;const [x,y]=cvp(e),c=$('phcv'),r=c.getBoundingClientRect();let bi=-1,bd=14;EP.forEach(i=>{const d=Math.hypot((PH.lm[i].x-x)*r.width,(PH.lm[i].y-y)*r.height);if(d<bd){bd=d;bi=i}});if(bi<0)return;e.preventDefault();ed={i:bi,s:pxScale(),x,y};c.setPointerCapture(e.pointerId)});
+ $('phcv').addEventListener('pointermove',e=>{const c=$('phcv');if(!ed){if(PH&&PH.lm){const [x,y]=cvp(e),r=c.getBoundingClientRect();c.style.cursor=EP.some(i=>Math.hypot((PH.lm[i].x-x)*r.width,(PH.lm[i].y-y)*r.height)<14)?'grab':'default'}return}
+  const [x,y]=cvp(e),q=PH.lm[ed.i],Wi=PH.img.naturalWidth,Hi=PH.img.naturalHeight;PH.w[ed.i].x+=(x-ed.x)*Wi*ed.s;PH.w[ed.i].y+=(y-ed.y)*Hi*ed.s;q.x=x;q.y=y;q.visibility=1;PH.edited.add(ed.i);ed.x=x;ed.y=y;draw()});
+ $('phcv').addEventListener('pointerup',()=>{if(!ed)return;ed=null;refit();st('점을 고쳤어요. Apply pose를 누르면 고친 자세가 적용돼요.')});
+
  $('phpick').onclick=()=>$('phfile').click();$('phfile').onchange=e=>{useImage(e.target.files[0]);e.target.value=''};
  const dz=$('phdrop');['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();dz.classList.add('on')}}));document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dz.classList.remove('on')});
  document.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(f){e.preventDefault();dz.classList.remove('on');useImage(f)}});
  document.addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type!='checkbox'&&document.activeElement.type!='range')return;const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();useImage(it.getAsFile())}});
  $('phapply').onclick=()=>{if(!FIT)return;if($('phpos').checked&&FIT.pos){$('pos').value=FIT.pos;posture()}pose(FIT.res,true);st('사진 자세를 적용했어요. 링이나 슬라이더로 계속 고칠 수 있어요.')};
- $('phclear').onclick=()=>{PH=null;FIT=null;$('phbox').hidden=true;st('')};
- window.__photo={useImage,get fit(){return FIT},get ph(){return PH}}}
+ $('phalt').onclick=()=>{if(!PH||!PH.cands)return;useCand((PH.ci+1)%PH.cands.length);st('다른 방향으로 읽은 결과예요 ('+PH.rot+'°). 뼈대가 사진과 더 잘 맞는 결과를 고르세요.')};
+ $('phbig').onclick=()=>{const c=$('phcv'),on=!c.classList.contains('big');c.classList.toggle('big',on);$('phbig').textContent=on?'Shrink':'Enlarge'};
+ $('phclear').onclick=()=>{$('phcv').classList.remove('big');$('phbig').textContent='Enlarge';PH=null;FIT=null;$('phbox').hidden=true;st('')};
+ window.__photo={forceRot:null,useImage,get fit(){return FIT},get ph(){return PH}}}
 /* 위쪽 도구 줄: Mode / View / Treatment Site Marking 묶음을 항상 보이게 둡니다 */
 {const V=$('views'),grp=(lab,title)=>{const g=document.createElement('div');g.className='tg';if(title)g.title=title;const b=document.createElement('div');b.className='tgb';const l=document.createElement('div');l.className='tgl';l.textContent=lab;g.append(b,l);return[g,b]};
  const [gm,bm]=grp('Mode');bm.append(mb.pose,mb.paint);
