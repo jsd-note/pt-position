@@ -1,9 +1,15 @@
 {
+  // Cloudflare의 Worker 이름과 같아야 해요 (주소 pt-position.j-note.workers.dev 의 앞부분)
   "name": "pt-position",
-  "compatibility_date": "2026-12-16",
-  "workers_dev": true,
-  "preview_urls": false,
-  "assets": {
-    "directory": "."
-  }
+  "main": "src/index.js",
+  "compatibility_date": "2025-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pt-templates",
+      // 안내서 2단계에서 복사한 Database ID를 따옴표 안에 붙여넣으세요
+      "database_id": "PASTE-DATABASE-ID-HERE"
+    }
+  ]
 }
