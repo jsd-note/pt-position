@@ -97,6 +97,16 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 .ico{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px}.ico svg{display:block}
 .ori{position:absolute;left:6px;bottom:6px;width:100px;height:100px;border:1px solid #3c4247;pointer-events:none}
 #load{color:#9aa3aa!important}
+.rp{right:auto;left:12px;min-width:0;width:256px;max-width:calc(100% - 12px);z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:left .15s,top .15s}
+.rp .rr label{grid-row:1;grid-column:3;display:flex;align-items:center;gap:2px}
+.rp .rr input{width:58px;padding:1px 4px;text-align:right;font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:#1c1f22;border:1px solid #5b6168;border-radius:3px}
+.rp .rr input:focus{outline:1px solid #5b95db;border-color:#5b95db}
+.rp .mir{width:100%;margin-top:6px;padding:4px 0}
+.mnt{margin-bottom:5px}.mnt button{flex:1}
+.mnp{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.mnp button{padding:3px 0}.mnp button.done::after{content:' ✓';color:#8fe08f}
+#mncv{display:block;width:100%;margin-top:4px;touch-action:none;cursor:crosshair;border:1px solid #454b51;background:#000}#mncv[hidden]{display:none}
+#mncv.big{position:fixed;left:346px;top:110px;width:auto;height:auto;max-width:min(620px,calc(100vw - 370px));max-height:calc(100vh - 130px);z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.7)}
+#mnapply:not(:disabled){background:var(--acc);border-color:#5b95db;color:#fff}
 </style></head><body>
 <div class="app">
 <div id="stage"><div id="load" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px">인체 모델을 불러오는 중이에요…</div><div class="views" id="views"></div><div id="mkhold" hidden><div class="tgb" id="mkg" title="Mark 모드에서 몸 위를 드래그해 치료 부위를 칠해요. 크기를 키우면 큰 부위를 빨리 칠할 수 있어요."><input type="color" id="mk" value="#ef4444" aria-label="색"><button id="bbrush" class="tool on">Brush</button><button id="berase" class="tool">Eraser</button><span class="vs"></span><span class="lbl">Size</span><input type="range" id="bsz" min="1" max="10" step=".5" value="3" aria-label="브러시 크기"><output id="bszo">3cm</output><span class="vs"></span><button id="bundo">Undo</button><button id="bclr">Clear all</button></div></div><div class="vtitle" id="vtitle"></div><div class="ori"></div><div id="jlab" class="jlab"></div><div class="tp" id="tp" hidden></div><div id="dphold" hidden><div class="dsp" id="dsp"><div class="dr"><label class="ck" title="갠트리 표시"><input type="checkbox" id="gantryck" checked>Gantry</label><span class="sw"><button class="tool skc" data-c="apricot" title="피부 색: 살구" aria-label="피부 색 살구"><i style="background:#f0bf9f"></i></button><button class="tool skc" data-c="green" title="피부 색: 연두" aria-label="피부 색 연두"><i style="background:#a9d38c"></i></button><button class="tool skc" data-c="gray" title="피부 색: 회색" aria-label="피부 색 회색"><i style="background:#b9bec4"></i></button></span><label class="ck" title="앞면·뒷면 색 구분"><input type="checkbox" id="tintck" checked>Ant/Post</label></div><div class="dr" title="피부 투명도: 높이면 피부 너머로 뼈가 보여요"><span class="lbl">Skin</span><input type="range" id="skinT" min="0" max="100" step="1" value="50" aria-label="피부 투명도"><input type="number" class="num" id="skinTn" min="0" max="100" step="1" value="50" aria-label="피부 투명도 숫자"></div><div class="dr" title="뼈 투명도: 낮추면 뼈가 보여요"><span class="lbl">Bone</span><input type="range" id="boneT" min="0" max="100" step="1" value="50" aria-label="뼈 투명도"><input type="number" class="num" id="boneTn" min="0" max="100" step="1" value="50" aria-label="뼈 투명도 숫자"></div></div></div><div id="shhold" hidden><div class="row sh" id="shrow"><button id="bcap">Capture</button><button id="bexp">Export</button><button id="bimp">Import</button></div></div><div class="dlg" id="dlg" hidden><div class="dbox"><div class="dhd"><b id="dttl"></b><button class="x" id="dx" aria-label="닫기">×</button></div><div id="dbody"></div></div></div><div class="hint" id="hint"></div><div class="legend"><i style="background:#f0bf9f"></i>Anterior 앞면<i style="background:#7d839c;margin-left:6px"></i>Posterior 뒷면</div></div>
@@ -112,7 +122,18 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 <label class="ck"><input type="checkbox" id="jlabck" checked>3D 모델에 관절 이름 보기</label>
 </section>
 <section class="sec" id="phsec"><h2>Pose from Photo</h2>
-<div class="drop" id="phdrop"><input type="file" id="phfile" accept="image/*" hidden><button id="phpick">Choose photo</button><span>또는 끌어놓기·Ctrl+V (여러 방향 4장까지)</span></div>
+<div class="row mnt"><button id="mnt1" class="tool on">직접 표시</button><button id="mnt0" class="tool">자동 인식</button></div>
+<div class="drop" id="phdrop"><input type="file" id="phfile" accept="image/*" hidden><button id="phpick">Choose photo</button><span>또는 끌어놓기·Ctrl+V (한 장)</span></div>
+<div id="mnbox">
+<p class="sub" style="margin:4px 0">① 3D 화면을 <b>사진을 찍은 방향</b>과 비슷하게 돌려 주세요(View의 ANT·LT 등). ② 사진을 넣고 부위를 고른 뒤, 관절을 따라 끌어 표시하세요.</p>
+<div class="mnp" id="mnparts"></div>
+<p class="sub" id="mnguide" style="margin:4px 0"></p>
+<canvas id="mncv" hidden></canvas>
+<div class="row" style="margin:4px 0"><button id="mnapply" class="tool" disabled>표시한 부위 적용</button><button id="mnundo" disabled>적용 취소</button></div>
+<div class="row"><button id="mndel" disabled>이 부위 지우기</button><button id="mnrot" disabled>사진 90° 회전</button><button id="mnbig" disabled>크게 보기</button></div>
+<p class="sub" id="mnmsg" role="status" style="margin:4px 0 0"></p>
+</div>
+<div id="phauto" hidden>
 <p class="sub" style="margin:4px 0">사진은 브라우저 밖으로 보내지 않아요. 관절 점은 끌어서 고칠 수 있어요.</p>
 <div id="phbox" hidden><div class="ptabs" id="ptabs"></div><canvas id="phcv"></canvas><p class="sub" id="phmsg" style="margin:4px 0"></p>
 <div class="row" style="margin:4px 0"><label for="phsym" style="font-size:12px;color:var(--mute)">좌우</label><select id="phsym" style="flex:1;min-width:0"><option value="none">사진대로 따로</option><option value="auto">같게: 잘 보이는 쪽 기준</option><option value="L">같게: Lt(좌) 기준</option><option value="R">같게: Rt(우) 기준</option></select></div>
@@ -121,6 +142,7 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 <label class="ck"><input type="checkbox" id="phpos">Position도 사진대로 바꾸기 <span id="phpd" style="color:var(--mute)"></span></label>
 <div class="row"><button id="phapply" class="tool" disabled>Apply pose</button><button id="phalt" hidden title="사진을 다른 방향으로 돌려 읽은 결과로 바꿔요">Other result</button><button id="phbig" class="ico" title="사진 크게 보기" aria-label="사진 크게 보기"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.2 10.2 L14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4.2 6.5 H8.8 M6.5 4.2 V8.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><button id="phclear" title="넣은 사진을 모두 빼요">Clear all</button></div></div>
 <p class="sub" id="phst" style="margin:2px 0 0"></p>
+</div>
 </section>
 <section class="sec"><h2>Templates by Treatment Site</h2>
 <div id="sitegrid"></div>
@@ -273,12 +295,20 @@ const EN={ws:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},wr:{x:'F
 const JN={ws:'Trunk (Lumbar)',wr:'Wrist',an:'Ankle',nk:'Neck',sh:'Shoulder',el:'Elbow',hp:'Hip',kn:'Knee',to:'Toes',fg:'Fingers (2–5)',th:'Thumb'},CN={x:'#ef4444',z:'#22c55e',y:'#3b82f6'};
 const rp=document.createElement('div');rp.className='rp';rp.id='rp';rp.hidden=true;stage.appendChild(rp);let hiRing=null;
 function renderRP(j){if(!j){rp.hidden=true;return}const t=j.id.slice(0,2),sd=j.id[2]=='L'?' Lt':j.id[2]=='R'?' Rt':'';
- rp.innerHTML='<h3>'+JN[t]+sd+' <span style="font-weight:400;color:var(--mute)">'+j.label+'</span></h3>'+j.axes.map((a,i)=>'<div class="rr" data-i="'+i+'"><i style="background:'+CN[a.k]+'"></i><b>'+((EN[t]||{})[a.k]||'')+'</b><output>'+Math.round(a.v)+'°</output><small>'+a.n+'</small></div>').join('')+'<p>링을 잡고 돌리거나 부위를 끌어 조절해요.</p>';
- rp.hidden=false;rp.querySelectorAll('.rr').forEach(r=>{const i=+r.dataset.i;r.onmouseenter=()=>hlRing(j.rings.find(m=>m.userData.i==i));r.onmouseleave=()=>hlRing(null)})}
+ rp.innerHTML='<h3>'+JN[t]+sd+' <span style="font-weight:400;color:var(--mute)">'+j.label+'</span></h3>'+j.axes.map((a,i)=>'<div class="rr" data-i="'+i+'"><i style="background:'+CN[a.k]+'"></i><b>'+((EN[t]||{})[a.k]||'')+'</b><label><input type="number" step="1" min="'+a.min+'" max="'+a.max+'" value="'+Math.round(a.v)+'" title="'+a.min+'° ~ '+a.max+'°" aria-label="'+((EN[t]||{})[a.k]||a.n)+' 각도">°</label><small>'+a.n+'</small></div>').join('')+(j.id.length==3?'<button type="button" class="tool mir">'+(sd==' Lt'?'Lt → Rt · 오른쪽':'Rt → Lt · 왼쪽')+'도 같게</button><p class="mmsg" role="status" hidden></p>':'')+'<p>링을 돌리거나, 숫자를 입력하고 Enter를 누르세요.</p>';
+ rp.hidden=false;const mir=rp.querySelector('.mir');if(mir)mir.onclick=()=>{const o=J.find(x=>x.id==t+(j.id[2]=='L'?'R':'L'));
+   /* 치료대에 걸려 덜 움직인 축이 있으면, 다른 축이 움직인 뒤 한 번 더 맞춥니다 */
+   for(let n=0;n<2;n++)j.axes.forEach((a,i)=>setVc(o,i,a.v,false));
+   const m=rp.querySelector('.mmsg');m.hidden=false;m.textContent=j.axes.some((a,i)=>Math.abs(o.axes[i].v-a.v)>.5)?'치료대에 닿아 닿기 직전까지만 맞췄어요.':'반대쪽을 같은 각도로 맞췄어요.';rpKey=''};
+  rp.querySelectorAll('.rr').forEach(r=>{const i=+r.dataset.i;r.onmouseenter=()=>hlRing(j.rings.find(m=>m.userData.i==i));r.onmouseleave=()=>hlRing(null);
+   const inp=r.querySelector('input'),a=j.axes[i],show=()=>{inp.value=Math.round(a.v)};
+   const commit=()=>{const v=Number(inp.value);if(inp.value.trim()!==''&&isFinite(v))setVc(j,i,Math.max(a.min,Math.min(a.max,v)),true);show()};
+   inp.onchange=commit;inp.onfocus=()=>{inp.select();hlRing(j.rings.find(m=>m.userData.i==i))};inp.onblur=()=>{hlRing(null);show()};
+   inp.onkeydown=e=>{if(e.key=='Enter'){commit();inp.select()}else if(e.key=='Escape'){show();inp.blur()}}});rpKey='';placeRP()}
 function hlRing(ring){if(ring===hiRing)return;hiRing=ring;if(!sel)return;sel.rings.forEach(m=>{const on=m===ring;m.geometry=on?m.userData.thick:m.userData.thin;m.material.opacity=ring?(on?1:.28):.9;m.material.color.setHex(m.userData.col);if(on)m.material.color.lerp(new THREE.Color(0xffffff),.25)});
  rp.querySelectorAll('.rr').forEach(r=>r.classList.toggle('on',!!ring&&+r.dataset.i===ring.userData.i))}
 const sym=$('sym');let sel=null,mode='pose',poseDirty=true;
-function setV(j,i,v,useSym){const a=j.axes[i];a.v=+v;j.axes.forEach(x=>j.obj.rotation[x.k]=x.s*x.v*D);if(j.after)j.after(j);if(j.gc)j.axes.forEach(x=>{if(!x.tw)j.gc[x.k].rotation[x.k]=x.s*x.v*D});j.ui[i].value=v;j.out[i].textContent=Math.round(v)+'°';poseDirty=true;if(j===sel){const o=rp.querySelector('.rr[data-i="'+i+'"] output');if(o)o.textContent=Math.round(v)+'°'}
+function setV(j,i,v,useSym){const a=j.axes[i];a.v=+v;j.axes.forEach(x=>j.obj.rotation[x.k]=x.s*x.v*D);if(j.after)j.after(j);if(j.gc)j.axes.forEach(x=>{if(!x.tw)j.gc[x.k].rotation[x.k]=x.s*x.v*D});j.ui[i].value=v;j.out[i].textContent=Math.round(v)+'°';poseDirty=true;if(j===sel){const o=rp.querySelector('.rr[data-i="'+i+'"] input');if(o)o.value=Math.round(v)}
  if(useSym&&sym.checked&&/^(sh|el|wr|hp|kn|an|to|fg|th)[LR]$/.test(j.id)){const p=J.find(x=>x.id==j.id.slice(0,2)+(j.id[2]=='L'?'R':'L'));if(p)setV(p,i,v,false)}}
 J.forEach(j=>{j.axes.forEach((a,i)=>{const r=document.createElement('div');r.className='ax';r.innerHTML='<span>'+a.n+'</span><input type="range" min="'+a.min+'" max="'+a.max+'" value="0"><output>0°</output>';
   j.ui[i]=r.children[1];j.out[i]=r.children[2];r.children[1].addEventListener('input',e=>setVc(j,i,e.target.value,true))})});
@@ -565,7 +595,30 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
  const w=stage.clientWidth,h=stage.clientHeight;renderer.setViewport(0,0,w,h);renderer.setScissorTest(false);renderer.clear();renderer.render(scene,cam);
  body.getWorldQuaternion(_q);oR.quaternion.copy(_q);_d.copy(cam.position).sub(tg).normalize().multiplyScalar(4.2);oC.position.copy(_d);oC.up.copy(cam.up);oC.lookAt(0,0,0);
  renderer.setScissorTest(true);renderer.setScissor(7,7,98,98);renderer.setViewport(7,7,98,98);renderer.clearDepth();renderer.render(oS,oC);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
- updJL();requestAnimationFrame(loop)})();
+ updJL();placeRP();requestAnimationFrame(loop)})();
+/* 각도 창 위치: 고른 관절의 링 가까이에서, 몸을 가장 덜 가리는 자리를 고릅니다. 드래그·입력 중에는 움직이지 않아요 */
+var rpKey,rpPos=null;
+function placeRP(){if(!sel||rp.hidden){rpPos=null;return}
+ const W=stage.clientWidth,H=stage.clientHeight,pw=rp.offsetWidth,ph=rp.offsetHeight,tp=$('tp');
+ const key=[sel.id,az,el,dist,tg.x,tg.y,tg.z,W,H,pw,ph,tp.hidden,$('pos').value,$('head').value,...J.flatMap(j=>j.axes.map(a=>a.v))].join();
+ if(key===rpKey||(rpPos&&(drag||two||rp.contains(document.activeElement))))return;rpKey=key;
+ updateProxy();scene.updateMatrixWorld(true);cam.updateMatrixWorld();
+ const v=new THREE.Vector3(),px=()=>{v.project(cam);return[(v.x+1)/2*W,(1-v.y)/2*H,v.z]};
+ /* 링이 차지하는 화면 사각형 */
+ const rt=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ sel.rings.forEach(m=>{const c=m.getWorldPosition(new THREE.Vector3());v.copy(c);const a=px();v.copy(c).addScaledVector(rt,m.geometry.parameters.radius);const b=px(),r=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  x0=Math.min(x0,a[0]-r);y0=Math.min(y0,a[1]-r);x1=Math.max(x1,a[0]+r);y1=Math.max(y1,a[1]+r)});
+ const body2=[];for(let i=0;i<NV;i+=12){v.fromArray(proxyPos,i*3).applyMatrix4(proxy.matrixWorld);const p=px();if(p[2]<1)body2.push(p)}
+ const top=$('vtitle').offsetTop+$('vtitle').offsetHeight+6,cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const boxes=[[x0,y0,x1,y1]];if(!tp.hidden){const s=stage.getBoundingClientRect(),r=tp.getBoundingClientRect();boxes.push([r.left-s.left,r.top-s.top,r.right-s.left,r.bottom-s.top])}
+ const fit=(x,y)=>[Math.max(6,Math.min(W-pw-6,x)),Math.max(top,Math.min(H-ph-6,y))];
+ const score=([x,y])=>{let hidden=0;for(const p of body2)if(p[0]>x-8&&p[0]<x+pw+8&&p[1]>y-8&&p[1]<y+ph+8)hidden++;
+  let cover=0;for(const b of boxes)cover+=Math.max(0,Math.min(x+pw,b[2])-Math.max(x,b[0]))*Math.max(0,Math.min(y+ph,b[3])-Math.max(y,b[1]));
+  const gap=Math.hypot(Math.max(x0-x-pw,x-x1,0),Math.max(y0-y-ph,y-y1,0));return hidden*40+cover*.5+gap};
+ let best=null,bs=1e18;for(const g of [14,50,100,170,260])for(const [x,y] of [[x1+g,cy-ph/2],[x0-g-pw,cy-ph/2],[cx-pw/2,y0-g-ph],[cx-pw/2,y1+g],[x1+g,y0-g-ph],[x0-g-pw,y0-g-ph],[x1+g,y1+g],[x0-g-pw,y1+g]]){const c=fit(x,y),n=score(c);if(n<bs){bs=n;best=c}}
+ /* 지금 자리도 충분히 좋으면 그대로 둡니다 */
+ if(rpPos){const c=fit(...rpPos);if(score(c)<=bs+60)best=c}
+ rpPos=best;rp.style.left=best[0]+'px';rp.style.top=best[1]+'px'}
 /* 3D 관절 이름표: 자세 조절 모드에서 주요 관절 옆에 Lt Knee 같은 이름을 작게 띄웁니다 */
 function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked&&mode=='pose';box.hidden=!on;if(!on)return;if(!box.childElementCount){J.forEach(j=>{const t=j.id.slice(0,2);if(!/^(ws|nk|sh|el|wr|hp|kn|an)$/.test(t)&&!0)return;const e=document.createElement('span'),S=j.id[2];e.className=S||'';e.textContent=(S=='L'?'Lt ':S=='R'?'Rt ':'')+({ws:'Trunk',nk:'Neck'}[t]||JN[t]);e.dataset.id=j.id;box.appendChild(e)})}
  const w=stage.clientWidth,h=stage.clientHeight,v=new THREE.Vector3();box.querySelectorAll('span').forEach(e=>{const j=J.find(q=>q.id==e.dataset.id);j.obj.getWorldPosition(v);v.project(cam);const vis=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;e.style.display=vis?'':'none';if(vis){e.style.left=((v.x+1)/2*w)+'px';e.style.top=((1-v.y)/2*h)+'px'}e.classList.toggle('on',sel===j)})}
@@ -651,7 +704,8 @@ function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked
   E.forEach(([a,b])=>{const A=PH.lm[a],Bq=PH.lm[b],v=Math.min(A.visibility||0,Bq.visibility||0);g.globalAlpha=v>.5?1:.35;g.strokeStyle=(a%2&&b%2)?'#ff4d4d':(!(a%2)&&!(b%2)&&a>10)?'#4d9bff':'#ffd84d';g.beginPath();g.moveTo(A.x*w,A.y*h);g.lineTo(Bq.x*w,Bq.y*h);g.stroke()});g.globalAlpha=1;
   const pr=Math.max(4,w/90);EP.forEach(i=>{const q=PH.lm[i],ok=(q.visibility||0)>.5;g.beginPath();g.arc(q.x*w,q.y*h,pr,0,7);g.fillStyle=i%2?'#ff4d4d':'#4d9bff';g.globalAlpha=ok?1:.45;g.fill();g.globalAlpha=1;g.lineWidth=PH.edited&&PH.edited.has(i)?3:1.5;g.strokeStyle=PH.edited&&PH.edited.has(i)?'#ffd84d':'#fff';g.stroke()});
   if($('phlab').checked||hovP>=0){const fs=Math.max(9,Math.round(w/66));g.font='600 '+fs+'px Arial,sans-serif';g.textBaseline='middle';g.lineJoin='round';EP.forEach(i=>{if(i!==hovP&&(!$('phlab').checked||(i>=17&&i<=20)))return;const q=PH.lm[i],t=i===hovP?pn(i).f:pn(i).s,x=q.x*w+pr+3,y=q.y*h-pr-2;g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(t,x,y);g.fillStyle=i===hovP?'#ffd84d':(i%2?'#ffb3b3':'#b3d4ff');g.fillText(t,x,y)})}}
- async function useImage(file){if(!file||!/^image\//.test(file.type))return;const url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode()}catch(e){st('이 사진을 열 수 없어요.');return}
+ async function useImage(file){if(!file||!/^image\//.test(file.type))return;const url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode()}catch(e){st('이 사진을 열 수 없어요.');$('mnmsg').textContent='이 사진을 열 수 없어요.';return}
+  if(MN.on){MN.set(im);return}
   PH={img:im,lm:null,w:null};if(PHS.length>=MAXP)PHS[PHS.indexOf(ACT())]=PH;else PHS.push(PH);renderTabs();$('phbox').hidden=false;$('phapply').disabled=true;$('phpd').textContent='';draw();$('phmsg').textContent='';st(mp?'자세를 읽는 중…':'자세 인식 프로그램을 내려받는 중… (처음 한 번)');
   let r;try{r=await detect(im)}catch(e){st('자세 인식 프로그램을 불러오지 못했어요. 이 미리보기 화면에서는 외부 파일을 받지 못하게 막혀 있을 수 있어요. 직접 배포한 사이트에서 써 보세요.');return}
   if(!r){st('사진에서 사람 자세를 찾지 못했어요. 몸 전체가 보이는 사진이면 더 잘 읽어요. 점을 직접 놓을 수는 없어요.');PH.fail=1;renderTabs();return}
@@ -711,6 +765,65 @@ function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked
  V.innerHTML='';V.append(gm,gv,gk,gs);$('mkhold').remove();
  const fit=()=>{const h=V.offsetHeight;$('vtitle').style.top=h+'px';document.querySelectorAll('.tp,.rp').forEach(e=>e.style.top=(h+28)+'px');$('dlg').style.paddingTop=(h+10)+'px'};new ResizeObserver(fit).observe(V);fit()}
 window.__app={snapView,setVc,penCheck,setView,hlRing,bw:{si:MD.si,sw:MD.sw,names:HB.map(b=>b.n)},J,setV,pose,PR,setMode,hit,paintAt,getPaint,setPaint,dabs:()=>dabs,cam,set view(v){[az,el,dist]=v},tg,setSel,applyT,snap,updateProxy,proxy};window.__ready=1;
+
+/* ---------- 사진에 직접 표시: 끌어 찍은 관절 선의 방향이, 지금 3D 화면에 보이는 모델의 선 방향과 같아지도록 해당 관절만 맞춥니다 ---------- */
+const MN=(()=>{
+ const limb=(S,ko,a)=>a?{n:ko+'팔',pts:['어깨','팔꿈치','손목'],v:[['sh'+S,[0,1,2]],['el'+S,[0]]],p:['uarm_'+S,'farm_'+S,'hand_'+S]}
+  :{n:ko+'다리',pts:['고관절','무릎','발목'],v:[['hp'+S,[0,1,2]],['kn'+S,[0]]],p:['thigh_'+S,'shin_'+S,'foot_'+S]};
+ /* 몸통을 먼저 맞춰야 팔·목이 어긋나지 않습니다 */
+ const P={ws:{n:'몸통',pts:['골반 가운데','목 아래'],v:[['ws',[0,1,2]]],p:['hips','neck']},nk:{n:'목',pts:['목 아래','정수리'],v:[['nk',[0,1,2]]],p:['neck','tip']},
+  aR:limb('R','오른',1),aL:limb('L','왼',1),lR:limb('R','오른',0),lL:limb('L','왼',0)};
+ const cv=$('mncv'),msg=t=>$('mnmsg').textContent=t,M={on:true};let img=null,rot=0,cur='aL',marks={},dr=null,before=null;
+ const size=()=>rot%2?[img.naturalHeight,img.naturalWidth]:[img.naturalWidth,img.naturalHeight];
+ function paint2(){
+  Object.keys(P).forEach(k=>{const b=$('mnparts').querySelector('[data-k="'+k+'"]');b.classList.toggle('on',k==cur);b.classList.toggle('done',(marks[k]||[]).length>1)});
+  const q=P[cur],n=(marks[cur]||[]).length;$('mnguide').textContent=q.n+': '+q.pts.map((t,i)=>(i<n?'✓':'')+t).join(' → ')+(n<q.pts.length?' (다음: '+q.pts[n]+')':' · 점을 끌어 고칠 수 있어요');
+  const ok=Object.values(marks).some(a=>a.length>1);$('mnapply').disabled=!ok;$('mndel').disabled=!n;$('mnrot').disabled=$('mnbig').disabled=!img;cv.hidden=!img;if(!img)return;
+  const [W,H]=size(),k=Math.min(1,900/Math.max(W,H));cv.width=Math.round(W*k);cv.height=Math.round(H*k);const g=cv.getContext('2d');
+  g.save();g.translate(cv.width/2,cv.height/2);g.rotate(rot*Math.PI/2);const iw=img.naturalWidth*k,ih=img.naturalHeight*k;g.drawImage(img,-iw/2,-ih/2,iw,ih);g.restore();
+  const u=cv.width/(cv.clientWidth||cv.width);
+  for(const id in marks){const a=marks[id];g.globalAlpha=id==cur?1:.55;g.strokeStyle=/R$/.test(id)?'#5b9bff':/L$/.test(id)?'#ff5a5a':'#ffd84d';g.lineWidth=3*u;g.beginPath();a.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0]*cv.width,p[1]*cv.height));g.stroke();
+   a.forEach((p,i)=>{g.beginPath();g.arc(p[0]*cv.width,p[1]*cv.height,5*u,0,7);g.fillStyle=g.strokeStyle;g.fill();if(id==cur){g.font=12*u+'px sans-serif';g.lineWidth=3*u;const c=g.strokeStyle;g.strokeStyle='#000';g.strokeText(P[id].pts[i],p[0]*cv.width+8*u,p[1]*cv.height-6*u);g.fillStyle='#fff';g.fillText(P[id].pts[i],p[0]*cv.width+8*u,p[1]*cv.height-6*u);g.strokeStyle=c}})}
+  g.globalAlpha=1}
+ const at=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]};
+ const px=(a,b)=>{const r=cv.getBoundingClientRect();return Math.hypot((a[0]-b[0])*r.width,(a[1]-b[1])*r.height)};
+ cv.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();const p=at(e),a=marks[cur]||(marks[cur]=[]),max=P[cur].pts.length;
+  const hit=a.findIndex(q=>px(p,q)<12);
+  if(hit>=0)dr={i:hit,from:p};else if(a.length<max){a.push(p);dr={i:a.length-1,from:p};if(a.length==1){a.push(p.slice());dr={i:1,from:p,first:1}}}else return;
+  cv.setPointerCapture(e.pointerId);paint2()});
+ cv.addEventListener('pointermove',e=>{if(!dr)return;marks[cur][dr.i]=at(e);paint2()});
+ const end=()=>{if(!dr)return;const a=marks[cur];if(dr.first&&px(a[1],dr.from)<8)a.pop();dr=null;paint2()};
+ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ const where=(q,name)=>{if(name=='hips')return B('thigh_L').getWorldPosition(new THREE.Vector3()).add(B('thigh_R').getWorldPosition(new THREE.Vector3())).multiplyScalar(.5);
+  return(name=='tip'?J.find(j=>j.id=='nk').tip:B(name)).getWorldPosition(new THREE.Vector3())};
+ function solve(id){const q=P[id],m=marks[id],[W,H]=size(),draw2=m.map(p=>[p[0]*W,p[1]*H]),w=stage.clientWidth,h=stage.clientHeight;
+  const vars=q.v.flatMap(([jid,ix])=>{const j=J.find(x=>x.id==jid);return ix.map(i=>({j,i,a:j.axes[i],v0:j.axes[i].v}))});
+  const seg=(a,b)=>[b[0]-a[0],b[1]-a[1]],len=v=>Math.hypot(v[0],v[1])||1e-6;
+  const model=()=>{scene.updateMatrixWorld(true);cam.updateMatrixWorld();return q.p.slice(0,m.length).map(n=>{const v=where(q,n).project(cam);return[v.x*w/2,-v.y*h/2]})};
+  const angles=pt=>draw2.slice(1).map((p,k)=>{const a=seg(draw2[k],p),b=seg(pt[k],pt[k+1]);return Math.acos(Math.max(-1,Math.min(1,(a[0]*b[0]+a[1]*b[1])/len(a)/len(b))))});
+  const cost=x=>{x.forEach((v,n)=>setV(vars[n].j,vars[n].i,v,false));const pt=model();let c=angles(pt).reduce((s2,a)=>s2+1-Math.cos(a),0);
+   /* 두 마디의 길이 비로 앞뒤 기울기를 가늠합니다 */
+   if(m.length>2){const r=Math.log(len(seg(pt[0],pt[1]))/len(seg(pt[1],pt[2])))-Math.log(len(seg(draw2[0],draw2[1]))/len(seg(draw2[1],draw2[2])));c+=.12*r*r}
+   x.forEach((v,n)=>{const d=(v-vars[n].v0)/180;c+=(vars[n].a.k=='y'?.008:.003)*d*d});return c};
+  const clamp=(v,a)=>Math.max(a.min,Math.min(a.max,v)),x0=vars.map(o=>o.v0);
+  let seeds=[x0];vars.forEach((o,n)=>{if(o.a.k=='y')return;const t=[0,.3,.65,1].map(f=>o.a.min+(o.a.max-o.a.min)*f);seeds=seeds.flatMap(x=>[x,...t.map(v=>{const y=x.slice();y[n]=v;return y})])});
+  const top=seeds.map(x=>[cost(x),x]).sort((a,b)=>a[0]-b[0]).slice(0,5);let bx=x0,bc=cost(x0);
+  for(let [c,x] of top){x=x.slice();for(const step of [20,10,5,2,1]){for(let it=0,moved=true;moved&&it<12;it++){moved=false;x.forEach((v,n)=>{for(const d of [step,-step]){const y=x.slice();y[n]=clamp(y[n]+d,vars[n].a);const cy=cost(y);if(cy<c-1e-6){c=cy;x=y;moved=true;break}}})}}if(c<bc){bc=c;bx=x}}
+  cost(bx);const err=Math.max(...angles(model()))/D;vars.forEach(o=>setV(o.j,o.i,o.v0,false));
+  for(let n=0;n<2;n++)vars.forEach((o,k)=>setVc(o.j,o.i,Math.round(bx[k]),false));
+  return err}
+ $('mnapply').onclick=()=>{before=J.map(j=>[j.id,j.axes.map(a=>a.v)]);const done=[],bad=[];
+  for(const id in P)if((marks[id]||[]).length>1){const err=solve(id);done.push(P[id].n);if(err>15)bad.push(P[id].n)}
+  $('mnundo').disabled=false;rpKey='';msg(done.join(', ')+'에 반영했어요.'+(bad.length?' '+bad.join(', ')+'은(는) 사진과 차이가 커요. 3D 화면 방향을 사진에 더 가깝게 돌린 뒤 다시 적용해 보세요.':' 다른 방향에서도 돌려 보고 앞뒤 각도를 확인해 주세요.'))};
+ $('mnundo').onclick=()=>{if(!before)return;before.forEach(([id,v])=>{const j=J.find(x=>x.id==id);v.forEach((a,i)=>setV(j,i,a,false))});before=null;$('mnundo').disabled=true;msg('적용 전 자세로 돌렸어요.')};
+ $('mndel').onclick=()=>{delete marks[cur];paint2()};
+ $('mnrot').onclick=()=>{rot=(rot+1)%4;for(const id in marks)marks[id]=marks[id].map(([x,y])=>[1-y,x]);paint2()};
+ $('mnbig').onclick=()=>{const on=cv.classList.toggle('big');$('mnbig').textContent=on?'작게 보기':'크게 보기';paint2()};
+ for(const k in P){const b=document.createElement('button');b.dataset.k=k;b.textContent=P[k].n;b.onclick=()=>{cur=k;paint2()};$('mnparts').appendChild(b)}
+ const tab=on=>{M.on=on;$('mnbox').hidden=!on;$('phauto').hidden=on;$('mnt1').classList.toggle('on',on);$('mnt0').classList.toggle('on',!on);$('phdrop').querySelector('span').textContent=on?'또는 끌어놓기·Ctrl+V (한 장)':'또는 끌어놓기·Ctrl+V (여러 방향 4장까지)';cv.classList.remove('big');$('mnbig').textContent='크게 보기'};
+ $('mnt1').onclick=()=>tab(true);$('mnt0').onclick=()=>tab(false);
+ M.set=im=>{img=im;rot=0;marks={};paint2();msg('부위를 고르고 사진 위에서 끌어 표시하세요.')};
+ paint2();return M})();
 }
 
 </script></body></html>
