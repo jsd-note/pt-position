@@ -107,6 +107,13 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 #mncv{display:block;width:100%;margin-top:4px;touch-action:none;cursor:crosshair;border:1px solid #454b51;background:#000}#mncv[hidden]{display:none}
 #mncv.big{position:fixed;left:346px;top:110px;width:auto;height:auto;max-width:min(620px,calc(100vw - 370px));max-height:calc(100vh - 130px);z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.7)}
 #mnapply:not(:disabled){background:var(--acc);border-color:#5b95db;color:#fff}
+.rp h3{display:flex;gap:6px;align-items:center;justify-content:space-between;cursor:move;touch-action:none;user-select:none}
+.rp .rpauto{display:none;padding:0 6px;font-size:10.5px;font-weight:400}.rp.pinned .rpauto{display:block}.rp.moving{transition:none}
+.jlist{position:absolute;left:8px;top:54px;z-index:4;width:154px;max-height:calc(100% - 190px);display:flex;flex-direction:column;background:rgba(36,39,43,.95);border:1px solid #555b61;font-size:11.5px}
+.jlist>button{text-align:left;border:0;padding:4px 8px;font-weight:600}
+.jlist .jg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;overflow:auto;min-height:0}.jlist .jg[hidden]{display:none}
+.jlist .jg button{padding:1px 2px;font-size:11px;white-space:nowrap}.jlist .jg button.on{background:var(--acc);border-color:#5b95db;color:#fff}
+.jlist .jh{text-align:center;color:var(--mute);font-size:10.5px}
 </style></head><body>
 <div class="app">
 <div id="stage"><div id="load" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px">인체 모델을 불러오는 중이에요…</div><div class="views" id="views"></div><div id="mkhold" hidden><div class="tgb" id="mkg" title="Mark 모드에서 몸 위를 드래그해 치료 부위를 칠해요. 크기를 키우면 큰 부위를 빨리 칠할 수 있어요."><input type="color" id="mk" value="#ef4444" aria-label="색"><button id="bbrush" class="tool on">Brush</button><button id="berase" class="tool">Eraser</button><span class="vs"></span><span class="lbl">Size</span><input type="range" id="bsz" min="1" max="10" step=".5" value="3" aria-label="브러시 크기"><output id="bszo">3cm</output><span class="vs"></span><button id="bundo">Undo</button><button id="bclr">Clear all</button></div></div><div class="vtitle" id="vtitle"></div><div class="ori"></div><div id="jlab" class="jlab"></div><div class="tp" id="tp" hidden></div><div id="dphold" hidden><div class="dsp" id="dsp"><div class="dr"><label class="ck" title="갠트리 표시"><input type="checkbox" id="gantryck" checked>Gantry</label><span class="sw"><button class="tool skc" data-c="apricot" title="피부 색: 살구" aria-label="피부 색 살구"><i style="background:#f0bf9f"></i></button><button class="tool skc" data-c="green" title="피부 색: 연두" aria-label="피부 색 연두"><i style="background:#a9d38c"></i></button><button class="tool skc" data-c="gray" title="피부 색: 회색" aria-label="피부 색 회색"><i style="background:#b9bec4"></i></button></span><label class="ck" title="앞면·뒷면 색 구분"><input type="checkbox" id="tintck" checked>Ant/Post</label></div><div class="dr" title="피부 투명도: 높이면 피부 너머로 뼈가 보여요"><span class="lbl">Skin</span><input type="range" id="skinT" min="0" max="100" step="1" value="50" aria-label="피부 투명도"><input type="number" class="num" id="skinTn" min="0" max="100" step="1" value="50" aria-label="피부 투명도 숫자"></div><div class="dr" title="뼈 투명도: 낮추면 뼈가 보여요"><span class="lbl">Bone</span><input type="range" id="boneT" min="0" max="100" step="1" value="50" aria-label="뼈 투명도"><input type="number" class="num" id="boneTn" min="0" max="100" step="1" value="50" aria-label="뼈 투명도 숫자"></div></div></div><div id="shhold" hidden><div class="row sh" id="shrow"><button id="bcap">Capture</button><button id="bexp">Export</button><button id="bimp">Import</button></div></div><div class="dlg" id="dlg" hidden><div class="dbox"><div class="dhd"><b id="dttl"></b><button class="x" id="dx" aria-label="닫기">×</button></div><div id="dbody"></div></div></div><div class="hint" id="hint"></div><div class="legend"><i style="background:#f0bf9f"></i>Anterior 앞면<i style="background:#7d839c;margin-left:6px"></i>Posterior 뒷면</div></div>
@@ -275,27 +282,27 @@ for(const S of ['L','R']){const sx=S=='L'?1:-1,side=S=='L'?'좌':'우';
  joint('kn'+S,side+' 무릎',B('shin_'+S),'XYZ',[{k:'x',s:1,n:'굽힘',min:0,max:145}],B('foot_'+S),[0],['shin_'+S]);
  joint('an'+S,side+' 발목',B('foot_'+S),'XZY',[{k:'x',s:-1,n:'배측굴곡(+) / 족저굴곡(−)',min:-50,max:25},{k:'z',s:-sx,n:'내번(+) / 외번(−)',min:-20,max:35}],tipAt('toe_'+S,P['toetip_'+S]),[0,1],['foot_'+S]);
  joint('to'+S,side+' 발가락',B('toe_'+S),'XYZ',[{k:'x',s:1,n:'굴곡(+) / 신전(−)',min:-40,max:60}],tipAt('toe_'+S,P['toetip_'+S]),[0],['toe_'+S]);
- const fn=[2,3,4,5];
- joint('fg'+S,side+' 손가락(2–5)',B('f31_'+S),'XYZ',[{k:'x',s:-1,n:'굴곡',min:0,max:90}],tipAt('f33_'+S,P['f3tip_'+S]),[0],fn.flatMap(f=>[1,2,3].map(k=>'f'+f+k+'_'+S)),
-  j=>{const x=j.obj.rotation.x;fn.forEach(f=>{B('f'+f+'1_'+S).rotation.x=x;B('f'+f+'2_'+S).rotation.x=x*1.1;B('f'+f+'3_'+S).rotation.x=x*.75})});
- joint('th'+S,side+' 엄지',B('th1_'+S),'ZXY',[{k:'x',s:-1,n:'굴곡',min:0,max:70},{k:'z',s:sx,n:'외전(+) / 내전(−)',min:-10,max:50}],tipAt('th3_'+S,P['thtip_'+S]),[0,1],['th1_'+S,'th2_'+S,'th3_'+S],
+   for(const [f,fk] of [[2,'검지'],[3,'중지'],[4,'약지'],[5,'새끼손가락']])
+   joint('f'+f+S,side+' '+fk,B('f'+f+'1_'+S),'ZXY',[{k:'x',s:-1,n:'굴곡',min:0,max:90},{k:'z',s:sx,n:'벌림: 엄지 쪽(+) / 새끼 쪽(−)',min:-20,max:20}],tipAt('f'+f+'3_'+S,P['f3tip_'+S]),[0,1],[1,2,3].map(k=>'f'+f+k+'_'+S),
+   j=>{const x=j.obj.rotation.x;B('f'+f+'2_'+S).rotation.x=x*1.1;B('f'+f+'3_'+S).rotation.x=x*.75});
+joint('th'+S,side+' 엄지',B('th1_'+S),'ZXY',[{k:'x',s:-1,n:'굴곡',min:0,max:70},{k:'z',s:sx,n:'외전(+) / 내전(−)',min:-10,max:50}],tipAt('th3_'+S,P['thtip_'+S]),[0,1],['th1_'+S,'th2_'+S,'th3_'+S],
   j=>{const x=j.obj.rotation.x;B('th2_'+S).rotation.x=x*.8;B('th3_'+S).rotation.x=x*.6});
 }
 const bone2j={};J.forEach(j=>j.hl.forEach(b=>bone2j[b]=j));
 
 /* 관절 회전 링: 빨강=굴곡·신전(x), 초록=외전·내전(z), 파랑=회전(y) */
-const RAD={sh:.13,hp:.15,el:.09,kn:.1,nk:.12,fg:.05,th:.045,to:.04,ws:.19,wr:.055,an:.075},AC={x:0xef4444,z:0x22c55e,y:0x3b82f6};
+const RAD={sh:.13,hp:.15,el:.09,kn:.1,nk:.12,f2:.028,f3:.028,f4:.028,f5:.028,th:.045,to:.04,ws:.19,wr:.055,an:.075},AC={x:0xef4444,z:0x22c55e,y:0x3b82f6};
 J.forEach(j=>{const r=RAD[j.id.slice(0,2)],root=new THREE.Group();root.position.copy(j.obj.position);j.obj.parent.add(root);root.visible=false;j.root=root;j.rings=[];j.gc={};let par=root;
  j.obj.rotation.order.toLowerCase().split('').forEach(k=>{const g=new THREE.Group();par.add(g);j.gc[k]=g;par=g;const i=j.axes.findIndex(a=>a.k==k);if(i<0)return;
   const m=new THREE.Mesh(new THREE.TorusGeometry(r,r*.06,8,56),new THREE.MeshBasicMaterial({color:AC[k],depthTest:false,transparent:true,opacity:.9}));m.renderOrder=999;
   if(k=='x')m.rotation.y=Math.PI/2;if(k=='y')m.rotation.x=-Math.PI/2;if(j.axes[i].tw){m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),j.twAxis);m.position.copy(j.twAxis).multiplyScalar(j.twLen*.6)}m.userData={j,i,thin:m.geometry,thick:new THREE.TorusGeometry(r,r*.13,10,64),col:AC[k]};g.add(m);j.rings.push(m)})});
 /* 링 설명 패널: 고른 관절의 링마다 영어 용어, 한국어, 현재 각도 */
 const EN={ws:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},wr:{x:'Flexion / Extension',z:'Radial / Ulnar deviation'},an:{x:'Dorsiflexion / Plantarflexion',z:'Inversion / Eversion'},nk:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},sh:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},el:{x:'Flexion',y:'Pronation / Supination'},
- hp:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},kn:{x:'Flexion'},to:{x:'Flexion / Extension'},fg:{x:'Flexion'},th:{x:'Flexion',z:'Abduction / Adduction'}};
-const JN={ws:'Trunk (Lumbar)',wr:'Wrist',an:'Ankle',nk:'Neck',sh:'Shoulder',el:'Elbow',hp:'Hip',kn:'Knee',to:'Toes',fg:'Fingers (2–5)',th:'Thumb'},CN={x:'#ef4444',z:'#22c55e',y:'#3b82f6'};
+ hp:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},kn:{x:'Flexion'},to:{x:'Flexion / Extension'},f2:{x:'Flexion',z:'Radial / Ulnar'},f3:{x:'Flexion',z:'Radial / Ulnar'},f4:{x:'Flexion',z:'Radial / Ulnar'},f5:{x:'Flexion',z:'Radial / Ulnar'},th:{x:'Flexion',z:'Abduction / Adduction'}};
+const JN={ws:'Trunk (Lumbar)',wr:'Wrist',an:'Ankle',nk:'Neck',sh:'Shoulder',el:'Elbow',hp:'Hip',kn:'Knee',to:'Toes',f2:'Index finger',f3:'Middle finger',f4:'Ring finger',f5:'Little finger',th:'Thumb'},CN={x:'#ef4444',z:'#22c55e',y:'#3b82f6'};
 const rp=document.createElement('div');rp.className='rp';rp.id='rp';rp.hidden=true;stage.appendChild(rp);let hiRing=null;
 function renderRP(j){if(!j){rp.hidden=true;return}const t=j.id.slice(0,2),sd=j.id[2]=='L'?' Lt':j.id[2]=='R'?' Rt':'';
- rp.innerHTML='<h3>'+JN[t]+sd+' <span style="font-weight:400;color:var(--mute)">'+j.label+'</span></h3>'+j.axes.map((a,i)=>'<div class="rr" data-i="'+i+'"><i style="background:'+CN[a.k]+'"></i><b>'+((EN[t]||{})[a.k]||'')+'</b><label><input type="number" step="1" min="'+a.min+'" max="'+a.max+'" value="'+Math.round(a.v)+'" title="'+a.min+'° ~ '+a.max+'°" aria-label="'+((EN[t]||{})[a.k]||a.n)+' 각도">°</label><small>'+a.n+'</small></div>').join('')+(j.id.length==3?'<button type="button" class="tool mir">'+(sd==' Lt'?'Lt → Rt · 오른쪽':'Rt → Lt · 왼쪽')+'도 같게</button><p class="mmsg" role="status" hidden></p>':'')+'<p>링을 돌리거나, 숫자를 입력하고 Enter를 누르세요.</p>';
+ rp.innerHTML='<h3 title="끌어서 창 옮기기"><span>⠿ '+JN[t]+sd+' <span style="font-weight:400;color:var(--mute)">'+j.label+'</span></span><button type="button" class="rpauto" title="링 옆 자동 위치로">자동 위치</button></h3>'+j.axes.map((a,i)=>'<div class="rr" data-i="'+i+'"><i style="background:'+CN[a.k]+'"></i><b>'+((EN[t]||{})[a.k]||'')+'</b><label><input type="number" step="1" min="'+a.min+'" max="'+a.max+'" value="'+Math.round(a.v)+'" title="'+a.min+'° ~ '+a.max+'°" aria-label="'+((EN[t]||{})[a.k]||a.n)+' 각도">°</label><small>'+a.n+'</small></div>').join('')+(j.id.length==3?'<button type="button" class="tool mir">'+(sd==' Lt'?'Lt → Rt · 오른쪽':'Rt → Lt · 왼쪽')+'도 같게</button><p class="mmsg" role="status" hidden></p>':'')+'<p>링을 돌리거나, 숫자를 입력하고 Enter를 누르세요.</p>';
  rp.hidden=false;const mir=rp.querySelector('.mir');if(mir)mir.onclick=()=>{const o=J.find(x=>x.id==t+(j.id[2]=='L'?'R':'L'));
    /* 치료대에 걸려 덜 움직인 축이 있으면, 다른 축이 움직인 뒤 한 번 더 맞춥니다 */
    for(let n=0;n<2;n++)j.axes.forEach((a,i)=>setVc(o,i,a.v,false));
@@ -309,7 +316,7 @@ function hlRing(ring){if(ring===hiRing)return;hiRing=ring;if(!sel)return;sel.rin
  rp.querySelectorAll('.rr').forEach(r=>r.classList.toggle('on',!!ring&&+r.dataset.i===ring.userData.i))}
 const sym=$('sym');let sel=null,mode='pose',poseDirty=true;
 function setV(j,i,v,useSym){const a=j.axes[i];a.v=+v;j.axes.forEach(x=>j.obj.rotation[x.k]=x.s*x.v*D);if(j.after)j.after(j);if(j.gc)j.axes.forEach(x=>{if(!x.tw)j.gc[x.k].rotation[x.k]=x.s*x.v*D});j.ui[i].value=v;j.out[i].textContent=Math.round(v)+'°';poseDirty=true;if(j===sel){const o=rp.querySelector('.rr[data-i="'+i+'"] input');if(o)o.value=Math.round(v)}
- if(useSym&&sym.checked&&/^(sh|el|wr|hp|kn|an|to|fg|th)[LR]$/.test(j.id)){const p=J.find(x=>x.id==j.id.slice(0,2)+(j.id[2]=='L'?'R':'L'));if(p)setV(p,i,v,false)}}
+ if(useSym&&sym.checked&&/^(sh|el|wr|hp|kn|an|to|f[2-5]|th)[LR]$/.test(j.id)){const p=J.find(x=>x.id==j.id.slice(0,2)+(j.id[2]=='L'?'R':'L'));if(p)setV(p,i,v,false)}}
 J.forEach(j=>{j.axes.forEach((a,i)=>{const r=document.createElement('div');r.className='ax';r.innerHTML='<span>'+a.n+'</span><input type="range" min="'+a.min+'" max="'+a.max+'" value="0"><output>0°</output>';
   j.ui[i]=r.children[1];j.out[i]=r.children[2];r.children[1].addEventListener('input',e=>setVc(j,i,e.target.value,true))})});
 /* 프리셋: 보내 주신 사진 기준 */
@@ -318,7 +325,7 @@ const P_UP={shL:[30,130,76],shR:[30,130,76],elL:[91,-90],elR:[91,-90],fgL:[80],f
 const PR={'Arm up':P_UP,'Arm side':P_SIDE,'Arm chest':P_CHEST,'Frog leg':{...P_CHEST,hpL:[20,40,60],hpR:[20,40,60],knL:[100],knR:[100]}};
 /* 지금 자세 기준 좌우 같게: 기준 쪽 팔다리 각도를 반대쪽에 그대로(거울처럼) 씁니다 */
 function mirrorPose(S){const O=S=='L'?'R':'L',p={};J.forEach(j=>{p[j.id]=j.axes.map(a=>a.v)});J.forEach(j=>{if(j.id.length==3&&j.id[2]==S)p[j.id.slice(0,2)+O]=p[j.id].slice()});pose(p,true)}
-function pose(p,clamp){J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));for(const id in p){const j=J.find(x=>x.id==id);if(j)p[id].forEach((v,i)=>clamp?setVc(j,i,v,false):setV(j,i,v,false))}}
+function pose(p,clamp){p={...p};for(const S of ['L','R'])if(p['fg'+S]){for(const f of [2,3,4,5])p['f'+f+S]=[p['fg'+S][0]];delete p['fg'+S]}J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));for(const id in p){const j=J.find(x=>x.id==id);if(j)p[id].forEach((v,i)=>clamp?setVc(j,i,v,false):setV(j,i,v,false))}}
 $('mirLR').onclick=()=>mirrorPose('L');$('mirRL').onclick=()=>mirrorPose('R');$('jlabck').onchange=updJL;
 for(const n in PR){const b=document.createElement('button');b.textContent=n;b.onclick=()=>pose(PR[n],true);$('presets').appendChild(b)}
 function vtitle(){const o=$('pos').selectedOptions[0].text,h=$('head').selectedOptions[0].text;$('vtitle').innerHTML='<b>3D View'+(typeof vName!='undefined'&&vName?' · '+vName:'')+'</b><span>'+o+' · '+h+'</span><span>'+(typeof mode!='undefined'?(mode=='pose'?'Positioning':'Mark'):'Positioning')+'</span><span class="r">'+(typeof limT!='undefined'&&performance.now()-limT<1200?'COUCH LIMIT ':'')+(typeof panOn!='undefined'&&panOn?'PAN':'')+'</span>'}
@@ -375,7 +382,8 @@ function domBone(h){const f=h.face;let best=-1,bw=-1;for(const v of [f.a,f.b,f.c
 let brush=3,erase=false;const undo=[];
 const bc=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xef4444,transparent:true,opacity:.35,depthWrite:false}));bc.visible=false;scene.add(bc);
 function paint(){selU.value.fill(0);if(sel)sel.hl.forEach(b=>selU.value[b]=1)}
-function setSel(j){hlRing(null);hiRing=null;J.forEach(o=>o.root.visible=false);sel=j;if(j){j.root.visible=true;j.rings.forEach(m=>{m.geometry=m.userData.thin;m.material.opacity=.9;m.material.color.setHex(m.userData.col)})}renderRP(j);paint()}
+function markList(){document.querySelectorAll('#jlist [data-j]').forEach(b=>b.classList.toggle('on',!!sel&&b.dataset.j==sel.id))}
+function setSel(j){hlRing(null);hiRing=null;J.forEach(o=>o.root.visible=false);sel=j;if(j){j.root.visible=true;j.rings.forEach(m=>{m.geometry=m.userData.thin;m.material.opacity=.9;m.material.color.setHex(m.userData.col)})}renderRP(j);paint();markList()}
 function paintAt(h){const p=bindPoint(h),ci=erase?9:palIdx($('mk').value),w=ci*100+brush/100;dabs.push([p.x,p.y,p.z,w]);applyDab(p.x,p.y,p.z,w);refreshPaint()}
 function pc(){return erase?'url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M19%204%20l9%209%20-11%2011%20-9-9z%22%20fill%3D%22%23f28ab2%22%2F%3E%3Cpath%20d%3D%22M8%2015%20l9%209%20-4%204%20h-6%20l-5-5z%22%20fill%3D%22%23f4f6f7%22%2F%3E%3Cpath%20d%3D%22M13%2028%20h15%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E\") 5 27, crosshair':'url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M28.5%202.5%20l2%202%20-13%2014%20-3-3z%22%20fill%3D%22%23c8a165%22%2F%3E%3Cpath%20d%3D%22M14.5%2015.5%20l3%203%20-2.2%202.2%20-3-3z%22%20fill%3D%22%23c9ced3%22%2F%3E%3Cpath%20d%3D%22M12.3%2017.7%20l3%203%20c-1.5%203.5%20-5%206%20-11.8%209.3%20c2.6-6.8%205-10.4%208.8-12.3z%22%20fill%3D%22%23ef4444%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E\") 4 29, crosshair'}
 function tools(){$('bbrush').classList.toggle('on',!erase);$('berase').classList.toggle('on',erase);if(mode=='paint'&&!panOn)cv.style.cursor=pc()}
@@ -597,9 +605,15 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
  renderer.setScissorTest(true);renderer.setScissor(7,7,98,98);renderer.setViewport(7,7,98,98);renderer.clearDepth();renderer.render(oS,oC);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
  updJL();placeRP();requestAnimationFrame(loop)})();
 /* 각도 창 위치: 고른 관절의 링 가까이에서, 몸을 가장 덜 가리는 자리를 고릅니다. 드래그·입력 중에는 움직이지 않아요 */
-var rpKey,rpPos=null;
+var rpKey,rpPos=null,rpFix=null;
+{let d=null;
+ rp.addEventListener('pointerdown',e=>{const h=e.target.closest('h3');if(!h||e.button)return;if(e.target.closest('.rpauto')){rpFix=null;rp.classList.remove('pinned');rpKey='';rpPos=null;return}
+  e.preventDefault();d={x:e.clientX-rp.offsetLeft,y:e.clientY-rp.offsetTop};rp.setPointerCapture(e.pointerId);rp.classList.add('moving')});
+ rp.addEventListener('pointermove',e=>{if(!d)return;rpFix=[e.clientX-d.x,e.clientY-d.y];rp.classList.add('pinned');placeRP()});
+ const up=()=>{d=null;rp.classList.remove('moving')};rp.addEventListener('pointerup',up);rp.addEventListener('pointercancel',up)}
 function placeRP(){if(!sel||rp.hidden){rpPos=null;return}
  const W=stage.clientWidth,H=stage.clientHeight,pw=rp.offsetWidth,ph=rp.offsetHeight,tp=$('tp');
+ if(rpFix){const x=Math.max(0,Math.min(W-pw,rpFix[0])),y=Math.max(0,Math.min(H-ph,rpFix[1]));rpPos=[x,y];rp.style.left=x+'px';rp.style.top=y+'px';return}
  const key=[sel.id,az,el,dist,tg.x,tg.y,tg.z,W,H,pw,ph,tp.hidden,$('pos').value,$('head').value,...J.flatMap(j=>j.axes.map(a=>a.v))].join();
  if(key===rpKey||(rpPos&&(drag||two||rp.contains(document.activeElement))))return;rpKey=key;
  updateProxy();scene.updateMatrixWorld(true);cam.updateMatrixWorld();
@@ -610,7 +624,7 @@ function placeRP(){if(!sel||rp.hidden){rpPos=null;return}
   x0=Math.min(x0,a[0]-r);y0=Math.min(y0,a[1]-r);x1=Math.max(x1,a[0]+r);y1=Math.max(y1,a[1]+r)});
  const body2=[];for(let i=0;i<NV;i+=12){v.fromArray(proxyPos,i*3).applyMatrix4(proxy.matrixWorld);const p=px();if(p[2]<1)body2.push(p)}
  const top=$('vtitle').offsetTop+$('vtitle').offsetHeight+6,cx=(x0+x1)/2,cy=(y0+y1)/2;
- const boxes=[[x0,y0,x1,y1]];if(!tp.hidden){const s=stage.getBoundingClientRect(),r=tp.getBoundingClientRect();boxes.push([r.left-s.left,r.top-s.top,r.right-s.left,r.bottom-s.top])}
+ const boxes=[[x0,y0,x1,y1]];{const s=stage.getBoundingClientRect(),r=$('jlist').getBoundingClientRect();boxes.push([r.left-s.left,r.top-s.top,r.right-s.left,r.bottom-s.top])}if(!tp.hidden){const s=stage.getBoundingClientRect(),r=tp.getBoundingClientRect();boxes.push([r.left-s.left,r.top-s.top,r.right-s.left,r.bottom-s.top])}
  const fit=(x,y)=>[Math.max(6,Math.min(W-pw-6,x)),Math.max(top,Math.min(H-ph-6,y))];
  const score=([x,y])=>{let hidden=0;for(const p of body2)if(p[0]>x-8&&p[0]<x+pw+8&&p[1]>y-8&&p[1]<y+ph+8)hidden++;
   let cover=0;for(const b of boxes)cover+=Math.max(0,Math.min(x+pw,b[2])-Math.max(x,b[0]))*Math.max(0,Math.min(y+ph,b[3])-Math.max(y,b[1]));
@@ -824,6 +838,19 @@ const MN=(()=>{
  $('mnt1').onclick=()=>tab(true);$('mnt0').onclick=()=>tab(false);
  M.set=im=>{img=im;rot=0;marks={};paint2();msg('부위를 고르고 사진 위에서 끌어 표시하세요.')};
  paint2();return M})();
+
+/* ---------- 왼쪽 위 관절 목록 ---------- */
+{const box=document.createElement('div');box.className='jlist';box.id='jlist';
+ const b=(id,t)=>'<button type="button" data-j="'+id+'" title="'+J.find(j=>j.id==id).label+'">'+t+'</button>';
+ box.innerHTML='<button type="button" id="jltog"></button><div class="jg" id="jlg">'+b('nk','목')+b('ws','몸통')+'<span class="jh">Lt(좌)</span><span class="jh">Rt(우)</span>'
+  +[['sh','어깨'],['el','팔꿈치'],['wr','손목'],['th','엄지'],['f2','검지'],['f3','중지'],['f4','약지'],['f5','새끼'],['hp','고관절'],['kn','무릎'],['an','발목'],['to','발가락']].map(([k,t])=>b(k+'L',t)+b(k+'R',t)).join('')+'</div>';
+ stage.appendChild(box);
+ const open=v=>{$('jlg').hidden=!v;$('jltog').textContent='관절 선택 '+(v?'▾':'▸')};open(innerWidth>800);
+ $('jltog').onclick=()=>open($('jlg').hidden);
+ /* 상단바가 두 줄이 되어도 목록이 그 아래에 오도록 */
+ const fitTop=()=>{const t=$('vtitle').offsetTop+$('vtitle').offsetHeight+6;box.style.top=t+'px';box.style.maxHeight='calc(100% - '+(t+126)+'px)'};
+ const ro=new ResizeObserver(()=>requestAnimationFrame(fitTop));ro.observe($('views'));ro.observe(stage);setTimeout(fitTop);
+ box.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{setMode('pose');setSel(J.find(j=>j.id==e.dataset.j))})}
 }
 
 </script></body></html>
