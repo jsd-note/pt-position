@@ -166,7 +166,7 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 {
 const D=Math.PI/180,$=id=>document.getElementById(id),SKIN=0xe3bfa4;
 const stage=$('stage'),renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-stage.appendChild(renderer.domElement);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;const cv=renderer.domElement;
+stage.appendChild(renderer.domElement);renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;const cv=renderer.domElement;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.05,50);scene.add(cam);
 scene.add(new THREE.HemisphereLight(0xffffff,0x778899,.38));
 const headL=new THREE.DirectionalLight(0xffffff,.3);
@@ -386,19 +386,28 @@ function palIdx(hex){const c=new THREE.Color(hex);let i=PAL.findIndex(p=>p.getHe
 const CELL=.02,cells=new Map(),SP=MD.sp,SN=sg.attributes.normal.array;
 for(let i=0;i<NV;i++){const k=Math.floor(SP[i*3]/CELL)+','+Math.floor(SP[i*3+1]/CELL)+','+Math.floor(SP[i*3+2]/CELL);let a=cells.get(k);if(!a)cells.set(k,a=[]);a.push(i)}
 let dabs=[];
-function applyDab(x,y,z,w){const ci=Math.floor(w/100+.001),r=w-ci*100,er=ci>=9,col=er?null:PAL[ci]||PAL[0],n=Math.ceil(r/CELL);
+function applyDab(x,y,z,w){const onBone=w>=BONE,{P,N,cells,col:pc,cov}=onBone?BONET:SKINT;if(onBone)w-=BONE;
+ const ci=Math.floor(w/100+.001),r=w-ci*100,er=ci>=9,col=er?null:PAL[ci]||PAL[0],n=Math.ceil(r/CELL);
  const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL),cz=Math.floor(z/CELL);
  /* 칠한 면만: 브러시 중심에서 가장 가까운 정점의 면 방향과 같은 쪽만 칠합니다(팔·다리 반대편이나 맞닿은 부위는 제외) */
  const cand=[];let ni=-1,nd=1e9;
  for(let a=cx-n;a<=cx+n;a++)for(let b=cy-n;b<=cy+n;b++)for(let c=cz-n;c<=cz+n;c++){const L=cells.get(a+','+b+','+c);if(!L)continue;
-  for(const i of L){const d=Math.hypot(SP[i*3]-x,SP[i*3+1]-y,SP[i*3+2]-z);if(d>r*1.3)continue;cand.push(i,d);if(d<nd){nd=d;ni=i}}}
- if(ni<0)return;const nx=SN[ni*3],ny=SN[ni*3+1],nz=SN[ni*3+2];
- {for(let q=0;q<cand.length;q+=2){const i=cand[q],d=cand[q+1];if(SN[i*3]*nx+SN[i*3+1]*ny+SN[i*3+2]*nz<.25)continue;const t=Math.max(0,Math.min(1,(r*1.3-d)/(r*.6)));
-   if(er)pcov[i]=Math.min(pcov[i],1-t);else if(t>0&&t>=pcov[i]){pcol[i*3]=col.r;pcol[i*3+1]=col.g;pcol[i*3+2]=col.b;pcov[i]=t}}}}
-function refreshPaint(){sg.attributes.pcol.needsUpdate=true;sg.attributes.pcov.needsUpdate=true}
-function replay(){pcov.fill(0);for(const d of dabs)applyDab(d[0],d[1],d[2],d[3]);refreshPaint()}
+  for(const i of L){const d=Math.hypot(P[i*3]-x,P[i*3+1]-y,P[i*3+2]-z);if(d>r*1.3)continue;cand.push(i,d);if(d<nd){nd=d;ni=i}}}
+ if(ni<0)return;const nx=N[ni*3],ny=N[ni*3+1],nz=N[ni*3+2];
+ {for(let q=0;q<cand.length;q+=2){const i=cand[q],d=cand[q+1];if(N[i*3]*nx+N[i*3+1]*ny+N[i*3+2]*nz<.25)continue;const t=Math.max(0,Math.min(1,(r*1.3-d)/(r*.6)));
+   if(er)cov[i]=Math.min(cov[i],1-t);else if(t>0&&t>=cov[i]){pc[i*3]=col.r;pc[i*3+1]=col.g;pc[i*3+2]=col.b;cov[i]=t}}}}
+/* 피부를 완전히 투명하게(100) 하면 브러시는 뼈에 칠합니다. 뼈에 칠한 기록은 w에 BONE을 더해 구분합니다 */
+const BONE=10000,NB=MD.hdr.bv,BP0=MD.bp,BN=bg.attributes.normal.array,bcol=new Float32Array(NB*3),bcov=new Float32Array(NB),bcells=new Map();
+for(let i=0;i<NB;i++){const k=Math.floor(BP0[i*3]/CELL)+','+Math.floor(BP0[i*3+1]/CELL)+','+Math.floor(BP0[i*3+2]/CELL);let a=bcells.get(k);if(!a)bcells.set(k,a=[]);a.push(i)}
+bg.setAttribute('pcol',new THREE.BufferAttribute(bcol,3));bg.setAttribute('pcov',new THREE.BufferAttribute(bcov,1));
+boneMesh.material.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 pcol;attribute float pcov;varying vec3 vPc;varying float vPa;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPc=pcol;vPa=pcov;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vPc;varying float vPa;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vPc,smoothstep(.35,.65,vPa)*.95);')};
+boneMesh.material.customProgramCacheKey=()=>'bonepaint';boneMesh.material.needsUpdate=true;
+const SKINT={P:SP,N:SN,cells,col:pcol,cov:pcov},BONET={P:BP0,N:BN,cells:bcells,col:bcol,cov:bcov};
+function refreshPaint(){for(const g of [sg,bg]){g.attributes.pcol.needsUpdate=true;g.attributes.pcov.needsUpdate=true}}
+function replay(){pcov.fill(0);bcov.fill(0);for(const d of dabs)applyDab(d[0],d[1],d[2],d[3]);refreshPaint()}
 function getPaint(){return{pv:2,pt:dabs.length?{0:dabs.flatMap(d=>[+d[0].toFixed(4),+d[1].toFixed(4),+d[2].toFixed(4),+d[3].toFixed(4)])}:{},pc:PAL.map(c=>'#'+c.getHexString())}}
-function setPaint(o){dabs=[];if(o&&o.pt&&o.pv==2&&o.pt[0]){const map=(o.pc||[]).map(hx=>palIdx(hx)),a=o.pt[0];for(let q=0;q<a.length;q+=4){const ci=Math.floor(a[q+3]/100+.001),r=a[q+3]-ci*100;dabs.push([a[q],a[q+1],a[q+2],(ci>=9?9:(map[ci]||0))*100+r])}}
+function setPaint(o){dabs=[];if(o&&o.pt&&o.pv==2&&o.pt[0]){const map=(o.pc||[]).map(hx=>palIdx(hx)),a=o.pt[0];for(let q=0;q<a.length;q+=4){const bn=a[q+3]>=BONE?BONE:0,w=a[q+3]-bn,ci=Math.floor(w/100+.001),r=w-ci*100;dabs.push([a[q],a[q+1],a[q+2],bn+(ci>=9?9:(map[ci]||0))*100+r])}}
  else if(o&&o.pt&&!o.pv&&Object.keys(o.pt).length)$('tmsg').textContent='이전 마네킹에서 칠한 부위는 새 모델로 옮길 수 없어서 자세만 불러왔어요.';replay()}
 
 /* 레이캐스트용: 현재 자세의 피부 위치를 CPU에서 계산한 보이지 않는 메시 */
@@ -451,8 +460,16 @@ function setVc(j,i,v,useSym,couchOnly){const a=j.axes[i],old=a.v;v=+v;if(v===old
  const n=Math.max(1,Math.ceil(Math.abs(v-old)/5));let lo=old;
  for(let k=1;k<=n;k++){const x=old+(v-old)*k/n;if(ok(x)){lo=x;continue}let hi=x;for(let it=0;it<5;it++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}setV(j,i,lo,useSym);limFlash(why);return}}
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_bc=new THREE.Vector3();
-function bindPoint(h){const f=h.face,lp=proxy.worldToLocal(h.point.clone());_a.fromArray(proxyPos,f.a*3);_b.fromArray(proxyPos,f.b*3);_c.fromArray(proxyPos,f.c*3);
- THREE.Triangle.getBarycoord(lp,_a,_b,_c,_bc);const o=new THREE.Vector3();for(const [v,w] of [[f.a,_bc.x],[f.b,_bc.y],[f.c,_bc.z]])o.add(_t.fromArray(SP,v*3).multiplyScalar(w));return o}
+const bProxyPos=new Float32Array(NB*3),bpg=new THREE.BufferGeometry();bpg.setAttribute('position',new THREE.BufferAttribute(bProxyPos,3));bpg.setIndex(bg.index);
+const bProxy=new THREE.Mesh(bpg,new THREE.MeshBasicMaterial());bProxy.visible=false;boneMesh.add(bProxy);
+function updateBoneProxy(){scene.updateMatrixWorld(true);skel.update();for(let b=0;b<NBONE;b++){BM[b].fromArray(skel.boneMatrices,b*16);BM[b].premultiply(skin.bindMatrixInverse).multiply(skin.bindMatrix)}
+ const si=bg.attributes.skinIndex.array,sw=bg.attributes.skinWeight.array;for(let i=0;i<NB;i++){_v.fromArray(BP0,i*3);let x=0,y=0,z=0;for(let k=0;k<4;k++){const w=sw[i*4+k];if(!w)continue;_t.copy(_v).applyMatrix4(BM[si[i*4+k]]);x+=_t.x*w;y+=_t.y*w;z+=_t.z*w}bProxyPos[i*3]=x/255;bProxyPos[i*3+1]=y/255;bProxyPos[i*3+2]=z/255}
+ bpg.attributes.position.needsUpdate=true;bpg.computeBoundingSphere();bpg.computeBoundingBox()}
+const onBones=()=>!skin.visible&&boneMesh.visible;
+let bKey='';
+function paintHit(e){if(!onBones())return hit(e);const k=[$('pos').value,$('head').value,tiltDeg(),yaw.position.y,...J.flatMap(j=>j.axes.map(a=>a.v))].join();if(k!==bKey){bKey=k;updateBoneProxy()}ray.setFromCamera(ndc(e),cam);return ray.intersectObject(bProxy)[0]}
+function bindPoint(h){const bone_=h.object===bProxy,pos=bone_?bProxyPos:proxyPos,src=bone_?BP0:SP,f=h.face,lp=(bone_?bProxy:proxy).worldToLocal(h.point.clone());_a.fromArray(pos,f.a*3);_b.fromArray(pos,f.b*3);_c.fromArray(pos,f.c*3);
+ THREE.Triangle.getBarycoord(lp,_a,_b,_c,_bc);const o=new THREE.Vector3();for(const [v,w] of [[f.a,_bc.x],[f.b,_bc.y],[f.c,_bc.z]])o.add(_t.fromArray(src,v*3).multiplyScalar(w));return o}
 function domBone(h){const f=h.face;let best=-1,bw=-1;for(const v of [f.a,f.b,f.c])for(let k=0;k<4;k++){const w=MD.sw[v*4+k];if(w>bw){bw=w;best=MD.si[v*4+k]}}return best}
 
 let brush=3,erase=false;const undo=[];
@@ -460,7 +477,7 @@ const bc=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMat
 function paint(){selU.value.fill(0);if(sel)sel.hl.forEach(b=>selU.value[b]=1)}
 function markList(){document.querySelectorAll('#jlist [data-j]').forEach(b=>b.classList.toggle('on',!!sel&&b.dataset.j==sel.id))}
 function setSel(j){hlRing(null);hiRing=null;J.forEach(o=>o.root.visible=false);sel=j;if(j){j.root.visible=true;j.rings.forEach(m=>{m.geometry=m.userData.thin;m.material.opacity=.9;m.material.color.setHex(m.userData.col)})}renderRP(j);paint();markList()}
-function paintAt(h){const p=bindPoint(h),ci=erase?9:palIdx($('mk').value),w=ci*100+brush/100;dabs.push([p.x,p.y,p.z,w]);applyDab(p.x,p.y,p.z,w);refreshPaint()}
+function paintAt(h){const p=bindPoint(h),ci=erase?9:palIdx($('mk').value),w=(h.object===bProxy?BONE:0)+ci*100+brush/100;dabs.push([p.x,p.y,p.z,w]);applyDab(p.x,p.y,p.z,w);refreshPaint()}
 function pc(){return erase?'url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M19%204%20l9%209%20-11%2011%20-9-9z%22%20fill%3D%22%23f28ab2%22%2F%3E%3Cpath%20d%3D%22M8%2015%20l9%209%20-4%204%20h-6%20l-5-5z%22%20fill%3D%22%23f4f6f7%22%2F%3E%3Cpath%20d%3D%22M13%2028%20h15%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E\") 5 27, crosshair':'url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M28.5%202.5%20l2%202%20-13%2014%20-3-3z%22%20fill%3D%22%23c8a165%22%2F%3E%3Cpath%20d%3D%22M14.5%2015.5%20l3%203%20-2.2%202.2%20-3-3z%22%20fill%3D%22%23c9ced3%22%2F%3E%3Cpath%20d%3D%22M12.3%2017.7%20l3%203%20c-1.5%203.5%20-5%206%20-11.8%209.3%20c2.6-6.8%205-10.4%208.8-12.3z%22%20fill%3D%22%23ef4444%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E\") 4 29, crosshair'}
 function tools(){$('bbrush').classList.toggle('on',!erase);$('berase').classList.toggle('on',erase);if(mode=='paint'&&!panOn)cv.style.cursor=pc()}
 $('bbrush').onclick=()=>{erase=false;tools();setMode('paint')};$('berase').onclick=()=>{erase=true;tools();setMode('paint')};
@@ -503,14 +520,14 @@ cv.addEventListener('pointermove',e=>{if(e.pointerType=='touch'&&tch.has(e.point
 const tEnd=e=>{if(tch.delete(e.pointerId)&&tch.size<2){if(two){two=null;drag=null}}};cv.addEventListener('pointerup',tEnd,true);cv.addEventListener('pointercancel',tEnd,true);
 cv.addEventListener('pointerdown',e=>{if(two)return;
  if(panOn||e.button==1||e.button==2||(e.shiftKey&&e.button==0)){drag={pan:1,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);cv.style.cursor='move';return}
- if(mode=='paint'){const hh=hit(e);if(hh){undo.push(getPaint());if(undo.length>20)undo.shift();drag={paint:1,last:null};stroke(hh)}else drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);return}
+ if(mode=='paint'){const hh=paintHit(e);if(hh){undo.push(getPaint());if(undo.length>20)undo.shift();drag={paint:1,last:null};stroke(hh)}else drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);return}
  const rh=ringHit(e);
  if(rh){hlRing(rh.object);const r=cv.getBoundingClientRect(),c=scr(rh.object);drag={rj:sel,i:rh.object.userData.i,ring:rh.object,vx:e.clientX-r.left-c[0],vy:-(e.clientY-r.top-c[1]),sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);return}
  const h=hit(e),j=hitJ(h);drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,j};if(j&&j!==sel)setSel(j);cv.setPointerCapture(e.pointerId)});
 let hov=0;
-cv.addEventListener('pointermove',e=>{if(two)return;if(!drag){if(panOn){cv.style.cursor='move';return}const now=performance.now();if(now-hov<40)return;hov=now;if(mode=='pose'){const rh=ringHit(e),h=rh?null:hit(e);hlRing(rh?rh.object:null);cv.style.cursor=rh||hitJ(h)?'pointer':'grab'}else cursorAt(hit(e));return}
+cv.addEventListener('pointermove',e=>{if(two)return;if(!drag){if(panOn){cv.style.cursor='move';return}const now=performance.now();if(now-hov<40)return;hov=now;if(mode=='pose'){const rh=ringHit(e),h=rh?null:hit(e);hlRing(rh?rh.object:null);cv.style.cursor=rh||hitJ(h)?'pointer':'grab'}else cursorAt(paintHit(e));return}
  if(drag.pan){panBy(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
- if(drag.paint){const hh=hit(e);cursorAt(hh);if(hh)stroke(hh);return}
+ if(drag.paint){const hh=paintHit(e);cursorAt(hh);if(hh)stroke(hh);return}
  if(drag.rj){const r=cv.getBoundingClientRect(),c=scr(drag.ring),vx=e.clientX-r.left-c[0],vy=-(e.clientY-r.top-c[1]);
   const ang=Math.atan2(drag.vx*vy-drag.vy*vx,drag.vx*vx+drag.vy*vy),ax=new THREE.Vector3(0,0,1).applyQuaternion(drag.ring.getWorldQuaternion(new THREE.Quaternion())),pv=new THREE.Vector3();drag.ring.getWorldPosition(pv);
   const sgn=ax.dot(cam.position.clone().sub(pv))>0?1:-1,a=drag.rj.axes[drag.i];setVc(drag.rj,drag.i,Math.max(a.min,Math.min(a.max,a.v+sgn*ang/D*a.s)),true);drag.vx=vx;drag.vy=vy;return}
@@ -855,7 +872,7 @@ function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked
  const [gs,bs]=grp('Share','완성한 자세를 사진으로 찍고 코멘트를 붙여 동료와 나누거나, 저장한 템플릿을 내보내고 가져와요.');bs.append($('shrow'));$('shhold').remove();
  V.innerHTML='';V.append(gm,gv,gk,gs);$('mkhold').remove();
  const fit=()=>{const h=V.offsetHeight;$('vtitle').style.top=h+'px';document.querySelectorAll('.tp,.rp').forEach(e=>e.style.top=(h+28)+'px');$('dlg').style.paddingTop=(h+10)+'px'};new ResizeObserver(fit).observe(V);fit()}
-window.__app={selfPen,snapView,setVc,penCheck,setView,hlRing,bw:{si:MD.si,sw:MD.sw,names:HB.map(b=>b.n)},J,setV,pose,PR,setMode,hit,paintAt,getPaint,setPaint,dabs:()=>dabs,cam,set view(v){[az,el,dist]=v},tg,setSel,applyT,snap,updateProxy,proxy};window.__ready=1;
+window.__app={selfPen,snapView,paintHit,setVc,penCheck,setView,hlRing,bw:{si:MD.si,sw:MD.sw,names:HB.map(b=>b.n)},J,setV,pose,PR,setMode,hit,paintAt,getPaint,setPaint,dabs:()=>dabs,cam,set view(v){[az,el,dist]=v},tg,setSel,applyT,snap,updateProxy,proxy};window.__ready=1;
 
 /* ---------- 사진에 직접 표시: 끌어 찍은 관절 선의 방향이, 지금 3D 화면에 보이는 모델의 선 방향과 같아지도록 해당 관절만 맞춥니다 ---------- */
 const MN=(()=>{
