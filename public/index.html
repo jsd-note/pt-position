@@ -122,6 +122,8 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 <section class="sec first"><h2>Patient Setup</h2>
 <div class="row"><select id="pos"><option value="supine">Supine</option><option value="prone">Prone</option><option value="latL">Left lateral decubitus</option><option value="latR">Right lateral decubitus</option></select>
 <select id="head"><option value="1">Head first</option><option value="0">Feet first</option></select></div>
+<div class="row" style="margin-top:8px;flex-wrap:nowrap" title="몸의 머리-발 방향 축을 기준으로 한쪽을 들어 비스듬하게 눕혀요"><span style="font-size:11.5px;color:var(--mute);white-space:nowrap">Oblique</span><select id="tside" aria-label="들어 올릴 쪽"><option value="-1">Rt side up</option><option value="1">Lt side up</option></select><input type="range" id="tilt" min="0" max="45" step="1" value="0" aria-label="기울기" style="flex:1;min-width:0;accent-color:#4a8fe0"><input type="number" class="num" id="tiltn" min="0" max="45" step="1" value="0" aria-label="기울기 각도" style="width:44px">°</div>
+<div class="row" style="margin-top:5px" id="tiltq"><button data-t="0">0°</button><button data-t="15">15°</button><button data-t="30">30°</button><button data-t="45">45°</button></div>
 </section>
 <section class="sec"><h2>Position Presets</h2><div class="row" id="presets"></div>
 <label class="ck"><input type="checkbox" id="sym">좌우 동시 움직임</label>
@@ -221,8 +223,10 @@ const hipC=JP('thigh_L').add(JP('thigh_R')).multiplyScalar(.5);modelRoot.positio
 /* 뼈대: 관절마다 Bone, 어깨에는 사용자 회전용 그룹과 보정 그룹을 끼웁니다 */
 const bone=HB.map(b=>{const o=new THREE.Bone();o.name=b.n;return o});
 const extra={};
+const pvC={};
 HB.forEach((b,i)=>{const o=bone[i],p=b.p>=0?HB[b.p].pos:[0,0,0];
- if(/^uarm_/.test(b.n)){const S=b.n.slice(-1),cl=bone[b.p],shU=new THREE.Group(),shC=new THREE.Group();shU.position.set(b.pos[0]-p[0],b.pos[1]-p[1],b.pos[2]-p[2]);cl.add(shU);shU.add(shC);shC.add(o);extra['shU_'+S]=shU;extra['shC_'+S]=shC}
+ if(/^(lumbar1|thigh_[LR])$/.test(b.n)){const g=new THREE.Group();g.position.set(b.pos[0]-p[0],b.pos[1]-p[1],b.pos[2]-p[2]);bone[b.p].add(g);g.add(o);pvC[b.n]={g,rel:g.position.clone()}}
+ else if(/^uarm_/.test(b.n)){const S=b.n.slice(-1),cl=bone[b.p],shU=new THREE.Group(),shC=new THREE.Group();shU.position.set(b.pos[0]-p[0],b.pos[1]-p[1],b.pos[2]-p[2]);cl.add(shU);shU.add(shC);shC.add(o);extra['shU_'+S]=shU;extra['shC_'+S]=shC}
  else{o.position.set(b.pos[0]-p[0],b.pos[1]-p[1],b.pos[2]-p[2]);if(b.p>=0)bone[b.p].add(o)}});
 modelRoot.add(bone[0]);
 
@@ -264,6 +268,19 @@ function joint(id,label,obj,order,axes,tip,dr,hl,after){obj.rotation.order=order
 const P=MD.hdr.pts;
 const qI=new THREE.Quaternion(),qa=new THREE.Quaternion(),qb=new THREE.Quaternion();
 modelRoot.updateMatrixWorld(true);
+/* 골반: 고관절 중심을 축으로 돌립니다. 가슴(허리뼈 위)은 제자리에 두고, 다리는 방향을 유지한 채 골반을 따라갑니다 */
+const PV={o:B('torso'),T0:B('torso').position.clone()};PV.c=JP('thigh_L').add(JP('thigh_R')).multiplyScalar(.5).sub(JP('torso'));
+let pvV=null;
+function pvYs(){if(!pvV){const ok=new Set(['torso','thigh_L','thigh_R','shin_L','shin_R','foot_L','foot_R','toe_L','toe_R'].map(n=>BI[n]));pvV=PS.filter(i=>{let b=0,w=-1;for(let k=0;k<4;k++)if(MD.sw[i*4+k]>w){w=MD.sw[i*4+k];b=MD.si[i*4+k]}return ok.has(b)})}
+ scene.updateMatrixWorld(true);skel.update();for(let b=0;b<NBONE;b++){BM[b].fromArray(skel.boneMatrices,b*16);BM[b].premultiply(skin.bindMatrixInverse).multiply(skin.bindMatrix)}
+ return pvV.map(i=>{_v.fromArray(SP,i*3);let x=0,y=0,z=0;for(let k=0;k<4;k++){const w=MD.sw[i*4+k];if(!w)continue;_t.copy(_v).applyMatrix4(BM[MD.si[i*4+k]]);x+=_t.x*w;y+=_t.y*w;z+=_t.z*w}return _t.set(x/255,y/255,z/255).applyMatrix4(skin.matrixWorld).y})}
+function pvPlace(q,lift){const inv=q.clone().invert();PV.o.quaternion.copy(q);PV.o.position.copy(PV.T0).add(PV.c).sub(PV.c.clone().applyQuaternion(q)).add(lift);
+ for(const n in pvC){const c=pvC[n];c.g.quaternion.copy(inv);c.g.position.copy(c.rel);if(n=='lumbar1')c.g.position.add(PV.T0).sub(PV.o.position).applyQuaternion(inv)}}
+function pvFit(){const q=PV.o.quaternion.clone(),none=new THREE.Vector3();pvPlace(q,none);if(Math.abs(q.w)>.999999)return;
+ /* 골반이나 다리가 치료대를 (원래보다 더) 파고들면, 그만큼만 골반과 다리를 들어 올립니다 */
+ const y1=pvYs();pvPlace(new THREE.Quaternion(),none);const y0=pvYs();pvPlace(q,none);let d=0;for(let i=0;i<y1.length;i++)d=Math.max(d,Math.min(0,y0[i])-y1[i]);
+ if(d>0)pvPlace(q,new THREE.Vector3(0,d,0).applyQuaternion(modelRoot.getWorldQuaternion(new THREE.Quaternion()).invert()))}
+joint('pv','골반',PV.o,'ZXY',[{k:'x',s:1,n:'전방경사(+) / 후방경사(−)',min:-20,max:20},{k:'z',s:1,n:'Lt(+) / Rt(−) 골반이 머리 쪽으로',min:-15,max:15},{k:'y',s:1,n:'축 회전(좌+)',min:-30,max:30}],tipAt('torso',[.12,HB[BI.thigh_L].pos[1]+.1,HB[BI.thigh_L].pos[2]+.1]),[0,1],['torso'],()=>pvFit());
 joint('ws','허리',B('lumbar1'),'ZXY',[{k:'x',s:1,n:'굴곡(+) / 신전(−)',min:-25,max:60},{k:'z',s:-1,n:'좌(+) / 우(−) 옆굽힘',min:-30,max:30},{k:'y',s:1,n:'회전(좌+)',min:-35,max:35}],B('neck'),[0,1],['lumbar1','lumbar2'],
  j=>{const e=j.obj.rotation,h=B('lumbar2').rotation;h.order='ZXY';h.set(e.x*.5,e.y*.5,e.z*.5);e.set(e.x*.5,e.y*.5,e.z*.5)});
 joint('nk','목',B('neck'),'ZXY',[{k:'x',s:1,n:'숙임(+) / 젖힘(−)',min:-45,max:45},{k:'z',s:-1,n:'좌우 기울임',min:-40,max:40},{k:'y',s:1,n:'회전(좌+)',min:-70,max:70}],tipAt('head',[0,HB[BI.head].pos[1]+.12,.05]),[0,1],['neck','head'],
@@ -291,22 +308,22 @@ joint('th'+S,side+' 엄지',B('th1_'+S),'ZXY',[{k:'x',s:-1,n:'굴곡',min:0,max:
 const bone2j={};J.forEach(j=>j.hl.forEach(b=>bone2j[b]=j));
 
 /* 관절 회전 링: 빨강=굴곡·신전(x), 초록=외전·내전(z), 파랑=회전(y) */
-const RAD={sh:.13,hp:.15,el:.09,kn:.1,nk:.12,f2:.028,f3:.028,f4:.028,f5:.028,th:.045,to:.04,ws:.19,wr:.055,an:.075},AC={x:0xef4444,z:0x22c55e,y:0x3b82f6};
+const RAD={pv:.2,sh:.13,hp:.15,el:.09,kn:.1,nk:.12,f2:.028,f3:.028,f4:.028,f5:.028,th:.045,to:.04,ws:.19,wr:.055,an:.075},AC={x:0xef4444,z:0x22c55e,y:0x3b82f6};
 J.forEach(j=>{const r=RAD[j.id.slice(0,2)],root=new THREE.Group();root.position.copy(j.obj.position);j.obj.parent.add(root);root.visible=false;j.root=root;j.rings=[];j.gc={};let par=root;
  j.obj.rotation.order.toLowerCase().split('').forEach(k=>{const g=new THREE.Group();par.add(g);j.gc[k]=g;par=g;const i=j.axes.findIndex(a=>a.k==k);if(i<0)return;
   const m=new THREE.Mesh(new THREE.TorusGeometry(r,r*.06,8,56),new THREE.MeshBasicMaterial({color:AC[k],depthTest:false,transparent:true,opacity:.9}));m.renderOrder=999;
   if(k=='x')m.rotation.y=Math.PI/2;if(k=='y')m.rotation.x=-Math.PI/2;if(j.axes[i].tw){m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),j.twAxis);m.position.copy(j.twAxis).multiplyScalar(j.twLen*.6)}m.userData={j,i,thin:m.geometry,thick:new THREE.TorusGeometry(r,r*.13,10,64),col:AC[k]};g.add(m);j.rings.push(m)})});
 /* 링 설명 패널: 고른 관절의 링마다 영어 용어, 한국어, 현재 각도 */
-const EN={ws:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},wr:{x:'Flexion / Extension',z:'Radial / Ulnar deviation'},an:{x:'Dorsiflexion / Plantarflexion',z:'Inversion / Eversion'},nk:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},sh:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},el:{x:'Flexion',y:'Pronation / Supination'},
+const EN={pv:{x:'Anterior / Posterior tilt',z:'Obliquity',y:'Rotation'},ws:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},wr:{x:'Flexion / Extension',z:'Radial / Ulnar deviation'},an:{x:'Dorsiflexion / Plantarflexion',z:'Inversion / Eversion'},nk:{x:'Flexion / Extension',z:'Lateral flexion',y:'Rotation'},sh:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},el:{x:'Flexion',y:'Pronation / Supination'},
  hp:{x:'Flexion / Extension',z:'Abduction / Adduction',y:'External / Internal rotation'},kn:{x:'Flexion'},to:{x:'Flexion / Extension'},f2:{x:'Flexion',z:'Radial / Ulnar'},f3:{x:'Flexion',z:'Radial / Ulnar'},f4:{x:'Flexion',z:'Radial / Ulnar'},f5:{x:'Flexion',z:'Radial / Ulnar'},th:{x:'Flexion',z:'Abduction / Adduction'}};
-const JN={ws:'Trunk (Lumbar)',wr:'Wrist',an:'Ankle',nk:'Neck',sh:'Shoulder',el:'Elbow',hp:'Hip',kn:'Knee',to:'Toes',f2:'Index finger',f3:'Middle finger',f4:'Ring finger',f5:'Little finger',th:'Thumb'},CN={x:'#ef4444',z:'#22c55e',y:'#3b82f6'};
+const JN={pv:'Pelvis',ws:'Trunk (Lumbar)',wr:'Wrist',an:'Ankle',nk:'Neck',sh:'Shoulder',el:'Elbow',hp:'Hip',kn:'Knee',to:'Toes',f2:'Index finger',f3:'Middle finger',f4:'Ring finger',f5:'Little finger',th:'Thumb'},CN={x:'#ef4444',z:'#22c55e',y:'#3b82f6'};
 const rp=document.createElement('div');rp.className='rp';rp.id='rp';rp.hidden=true;stage.appendChild(rp);let hiRing=null;
 function renderRP(j){if(!j){rp.hidden=true;return}const t=j.id.slice(0,2),sd=j.id[2]=='L'?' Lt':j.id[2]=='R'?' Rt':'';
  rp.innerHTML='<h3 title="끌어서 창 옮기기"><span>⠿ '+JN[t]+sd+'</span><button type="button" class="rpauto" title="링 옆 자동 위치로">자동 위치</button></h3>'+j.axes.map((a,i)=>'<div class="rr" data-i="'+i+'"><i style="background:'+CN[a.k]+'"></i><b>'+((EN[t]||{})[a.k]||'')+'</b><label><input type="number" step="1" min="'+a.min+'" max="'+a.max+'" value="'+Math.round(a.v)+'" title="'+a.min+'° ~ '+a.max+'°" aria-label="'+((EN[t]||{})[a.k]||a.n)+' 각도">°</label><small>'+a.n+'</small></div>').join('')+(j.id.length==3?'<button type="button" class="tool mir">'+(sd==' Lt'?'Lt → Rt · 오른쪽':'Rt → Lt · 왼쪽')+'도 같게</button><p class="mmsg" role="status" hidden></p>':'')+'<p>링을 돌리거나, 숫자를 입력하고 Enter를 누르세요.</p>';
  rp.hidden=false;const mir=rp.querySelector('.mir');if(mir)mir.onclick=()=>{const o=J.find(x=>x.id==t+(j.id[2]=='L'?'R':'L'));
    /* 치료대에 걸려 덜 움직인 축이 있으면, 다른 축이 움직인 뒤 한 번 더 맞춥니다 */
    for(let n=0;n<2;n++)j.axes.forEach((a,i)=>setVc(o,i,a.v,false));
-   const m=rp.querySelector('.mmsg');m.hidden=false;m.textContent=j.axes.some((a,i)=>Math.abs(o.axes[i].v-a.v)>.5)?'치료대에 닿아 닿기 직전까지만 맞췄어요.':'반대쪽을 같은 각도로 맞췄어요.';rpKey=''};
+   const m=rp.querySelector('.mmsg');m.hidden=false;m.textContent=j.axes.some((a,i)=>Math.abs(o.axes[i].v-a.v)>.5)?'치료대나 몸에 닿아 닿기 직전까지만 맞췄어요.':'반대쪽을 같은 각도로 맞췄어요.';rpKey=''};
   rp.querySelectorAll('.rr').forEach(r=>{const i=+r.dataset.i;r.onmouseenter=()=>hlRing(j.rings.find(m=>m.userData.i==i));r.onmouseleave=()=>hlRing(null);
    const inp=r.querySelector('input'),a=j.axes[i],show=()=>{inp.value=Math.round(a.v)};
    const commit=()=>{const v=Number(inp.value);if(inp.value.trim()!==''&&isFinite(v))setVc(j,i,Math.max(a.min,Math.min(a.max,v)),true);show()};
@@ -325,13 +342,40 @@ const P_UP={shL:[30,130,76],shR:[30,130,76],elL:[91,-90],elR:[91,-90],fgL:[80],f
 const PR={'Arm up':P_UP,'Arm side':P_SIDE,'Arm chest':P_CHEST,'Frog leg':{...P_CHEST,hpL:[20,40,60],hpR:[20,40,60],knL:[100],knR:[100]}};
 /* 지금 자세 기준 좌우 같게: 기준 쪽 팔다리 각도를 반대쪽에 그대로(거울처럼) 씁니다 */
 function mirrorPose(S){const O=S=='L'?'R':'L',p={};J.forEach(j=>{p[j.id]=j.axes.map(a=>a.v)});J.forEach(j=>{if(j.id.length==3&&j.id[2]==S)p[j.id.slice(0,2)+O]=p[j.id].slice()});pose(p,true)}
-function pose(p,clamp){p={...p};for(const S of ['L','R'])if(p['fg'+S]){for(const f of [2,3,4,5])p['f'+f+S]=[p['fg'+S][0]];delete p['fg'+S]}J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));for(const id in p){const j=J.find(x=>x.id==id);if(j)p[id].forEach((v,i)=>clamp?setVc(j,i,v,false):setV(j,i,v,false))}}
+function pose(p,clamp){p={...p};for(const S of ['L','R'])if(p['fg'+S]){for(const f of [2,3,4,5])p['f'+f+S]=[p['fg'+S][0]];delete p['fg'+S]}if(tiltDeg())yaw.position.y+=1;J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));for(const id in p){const j=J.find(x=>x.id==id);if(j)p[id].forEach((v,i)=>clamp?setVc(j,i,v,false,true):setV(j,i,v,false))}fitCouch()}
 $('mirLR').onclick=()=>mirrorPose('L');$('mirRL').onclick=()=>mirrorPose('R');$('jlabck').onchange=updJL;
 for(const n in PR){const b=document.createElement('button');b.textContent=n;b.onclick=()=>pose(PR[n],true);$('presets').appendChild(b)}
-function vtitle(){const o=$('pos').selectedOptions[0].text,h=$('head').selectedOptions[0].text;$('vtitle').innerHTML='<b>3D View'+(typeof vName!='undefined'&&vName?' · '+vName:'')+'</b><span>'+o+' · '+h+'</span><span>'+(typeof mode!='undefined'?(mode=='pose'?'Positioning':'Mark'):'Positioning')+'</span><span class="r">'+(typeof limT!='undefined'&&performance.now()-limT<1200?'COUCH LIMIT ':'')+(typeof panOn!='undefined'&&panOn?'PAN':'')+'</span>'}
+function vtitle(){const o=$('pos').selectedOptions[0].text,h=$('head').selectedOptions[0].text;$('vtitle').innerHTML='<b>3D View'+(typeof vName!='undefined'&&vName?' · '+vName:'')+'</b><span>'+o+' · '+h+(tiltDeg()?' · '+tiltName(tiltDeg()):'')+'</span><span>'+(typeof mode!='undefined'?(mode=='pose'?'Positioning':'Mark'):'Positioning')+'</span><span class="r">'+(typeof limT!='undefined'&&performance.now()-limT<1200?limK+' LIMIT ':'')+(typeof panOn!='undefined'&&panOn?'PAN':'')+'</span>'}
 function posture(){const p=$('pos').value,hf=$('head').value=='1';setTimeout(vtitle);
  body.rotation.x=p=='prone'?Math.PI/2:-Math.PI/2;roll.rotation.z=p=='latL'?-Math.PI/2:p=='latR'?Math.PI/2:0;
- yaw.rotation.y=(hf==(p!='prone'))?0:Math.PI;yaw.position.y=p.startsWith('lat')?.2:.125}
+ roll.rotation.z+=tiltDeg()*D;yaw.rotation.y=(hf==(p!='prone'))?0:Math.PI;pvFit();fitCouch()}
+/* 비스듬히 눕히기(Oblique): 값이 +면 환자 왼쪽, −면 오른쪽이 들립니다. 0~45° */
+function tiltDeg(){return(+$('tilt').value||0)*+$('tside').value}
+const tiltName=t=>t?(t>0?'Lt':'Rt')+' side up '+Math.abs(t)+'°':'';
+function setTilt(t){t=Math.max(-45,Math.min(45,Math.round(+t||0)));if(t)$('tside').value=t>0?'1':'-1';$('tilt').value=Math.abs(t);if(document.activeElement!==$('tiltn'))$('tiltn').value=Math.abs(t)}
+const wedge=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:0x7a6a45,roughness:.9,side:THREE.DoubleSide,flatShading:true}));wedge.visible=false;wedge.receiveShadow=true;scene.add(wedge);
+/* 몸통·골반 피부 점 중 가장 낮은 곳(치료대와 닿는 곳) */
+let trunkV=null;
+function trunkLow(){if(!trunkV){const ok=new Set(['torso','lumbar1','lumbar2','thigh_L','thigh_R'].map(n=>BI[n]));trunkV=PS.filter(i=>{let b=0,w=-1;for(let k=0;k<4;k++)if(MD.sw[i*4+k]>w){w=MD.sw[i*4+k];b=MD.si[i*4+k]}return ok.has(b)&&SP[i*3+1]<HB[BI.neck].pos[1]-.08})}
+ scene.updateMatrixWorld(true);skel.update();for(let b=0;b<NBONE;b++){BM[b].fromArray(skel.boneMatrices,b*16);BM[b].premultiply(skin.bindMatrixInverse).multiply(skin.bindMatrix)}
+ const si=MD.si,sw=MD.sw,low={x:0,y:1e9,z:0};let z0=1e9,z1=-1e9;for(const i of trunkV){_v.fromArray(SP,i*3);let x=0,y=0,z=0;for(let k=0;k<4;k++){const w=sw[i*4+k];if(!w)continue;_t.copy(_v).applyMatrix4(BM[si[i*4+k]]);x+=_t.x*w;y+=_t.y*w;z+=_t.z*w}_t.set(x/255,y/255,z/255).applyMatrix4(skin.matrixWorld);z0=Math.min(z0,_t.z);z1=Math.max(z1,_t.z);if(_t.y<low.y){low.x=_t.x;low.y=_t.y;low.z=_t.z}}
+ low.z=(z0+z1)/2;return low}
+/* 기울였을 때 몸이 치료대를 뚫지 않게 높이를 다시 맞추고, 들린 쪽 밑에 웨지를 둡니다. 0°면 원래 높이 그대로입니다 */
+function fitCouch(){const base=$('pos').value.startsWith('lat')?.2:.125,t=tiltDeg();yaw.position.y=base;poseDirty=true;wedge.visible=!!t;if(!couchReady)return;if(!t){restOnCouch();return}
+ const rz=roll.rotation.z;roll.rotation.z=rz-t*D;const flat=trunkLow().y;roll.rotation.z=rz;
+ yaw.position.y+=flat-trunkLow().y;restOnCouch();
+ const c=trunkLow(),dir=Math.sign(t)*(yaw.rotation.y?-1:1),w=.24,h0=Math.max(.002,c.y),h1=h0+w*Math.tan(Math.abs(t)*D),sh=new THREE.Shape();
+ sh.moveTo(0,0);sh.lineTo(w,0);sh.lineTo(w,h1);sh.lineTo(0,h0);sh.closePath();
+ const g=new THREE.ExtrudeGeometry(sh,{depth:.7,bevelEnabled:false});g.translate(0,0,-.35);wedge.geometry.dispose();wedge.geometry=g;wedge.scale.x=dir;wedge.position.set(c.x,0,c.z)}
+/* 치료대 아래로는 들어가지 않게: 뚫는 부분이 있으면 그 깊이만큼 몸 전체를 올려 치료대에 얹습니다 */
+var couchReady=false,restKey='';
+function restOnCouch(){const pen=penCheck();if(pen>.001){yaw.position.y+=pen-.001;poseDirty=true}}
+function tiltChanged(){posture();rpKey=''}
+$('tilt').oninput=()=>{$('tiltn').value=$('tilt').value;tiltChanged()};
+$('tiltn').oninput=()=>{if($('tiltn').value==='')return;$('tilt').value=Math.max(0,Math.min(45,Math.round(+$('tiltn').value||0)));tiltChanged()};
+$('tiltn').onchange=()=>{$('tiltn').value=$('tilt').value};
+$('tside').onchange=tiltChanged;
+document.querySelectorAll('#tiltq button').forEach(b=>b.onclick=()=>{$('tilt').value=$('tiltn').value=b.dataset.t;tiltChanged()});
 $('pos').onchange=$('head').onchange=posture;posture();
 $('gantryck').onchange=e=>gantry.visible=e.target.checked;
 J.forEach(j=>j.axes.forEach((a,i)=>setV(j,i,0,false)));
@@ -370,10 +414,42 @@ const PS=[];for(let i=0;i<NV;i+=4)PS.push(i);
 function penCheck(){scene.updateMatrixWorld(true);skel.update();for(let b=0;b<NBONE;b++){BM[b].fromArray(skel.boneMatrices,b*16);BM[b].premultiply(skin.bindMatrixInverse).multiply(skin.bindMatrix)}
  const M=skin.matrixWorld.elements,si=MD.si,sw=MD.sw;let pen=0;for(const i of PS){_v.set(SP[i*3],SP[i*3+1],SP[i*3+2]);let x=0,y=0,z=0;for(let k=0;k<4;k++){const w=sw[i*4+k];if(!w)continue;_t.copy(_v).applyMatrix4(BM[si[i*4+k]]);x+=_t.x*w;y+=_t.y*w;z+=_t.z*w}x/=255;y/=255;z/=255;
   const wy=M[1]*x+M[5]*y+M[9]*z+M[13];if(wy>=0)continue;const wx=M[0]*x+M[4]*y+M[8]*z+M[12],wz=M[2]*x+M[6]*y+M[10]*z+M[14];if(Math.abs(wx)<.25&&Math.abs(wz)<1.2&&-wy>pen)pen=-wy}return pen}
-let limT=-1e9;function limFlash(){limT=performance.now();vtitle();setTimeout(vtitle,1300)}
-/* 관절을 바꿔도 치료대 안으로 더 들어가지 않게, 들어가면 닿는 지점까지만 움직입니다 */
-function setVc(j,i,v,useSym){const a=j.axes[i],old=a.v;v=+v;if(v===old)return;const p0=penCheck();setV(j,i,v,useSym);const lim=Math.max(p0,.004)+.001;if(penCheck()<=lim)return;
- let lo=0,hi=1;for(let it=0;it<6;it++){const m=(lo+hi)/2;setV(j,i,old+(v-old)*m,useSym);if(penCheck()<=lim)lo=m;else hi=m}setV(j,i,old+(v-old)*lo,useSym);limFlash()}
+let limT=-1e9,limK='COUCH';function limFlash(k){limK=k;limT=performance.now();vtitle();setTimeout(vtitle,1300)}
+couchReady=true;fitCouch();
+/* 신체끼리 겹침 판정: 팔다리는 굵기를 가진 선분, 몸통은 높이별 타원, 머리는 구로 근사합니다 */
+let SELF=null;
+function selfInit(){const dom=new Int16Array(NV);for(let i=0;i<NV;i++){let b=0,w=-1;for(let k=0;k<4;k++)if(MD.sw[i*4+k]>w){w=MD.sw[i*4+k];b=MD.si[i*4+k]}dom[i]=b}
+ const q=(a,f)=>{a.sort((x,y)=>x-y);return a[Math.floor((a.length-1)*f)]};
+ const seg={};for(const S of ['L','R'])for(const [k,a,b,re,t0] of [['ua','uarm','farm','^uarm',.55],['fa','farm','hand','^farm',0],['hd','hand','f33','^(hand|f\\d\\d|th\\d)',0],['th','thigh','shin','^thigh',.45],['sh','shin','foot','^shin',0],['ft','foot','toe','^(foot|toe)',0]]){
+  const A=v3(HB[BI[a+'_'+S]].pos),E=v3(HB[BI[b+'_'+S]].pos),ab=E.clone().sub(A),L=ab.lengthSq(),R=new RegExp(re),d=[],p=new THREE.Vector3();
+  for(let i=0;i<NV;i+=3){const n=HB[dom[i]].n;if(!R.test(n)||!n.endsWith('_'+S))continue;p.fromArray(SP,i*3);const t=Math.max(0,Math.min(1,p.clone().sub(A).dot(ab)/L));if(k=='th'&&t<.4)continue;d.push(p.distanceTo(A.clone().addScaledVector(ab,t)))}
+  seg[k+S]={a:B(a+'_'+S),b:B(b+'_'+S),r:q(d,.5)*(k=='hd'?.7:k=='th'||k=='sh'?1:.9),t0,arm:k=='ua'||k=='fa'||k=='hd',S}}
+ const bins=new Map();for(let i=0;i<NV;i++){const n=HB[dom[i]].n;if(!/^(torso|lumbar|clav)/.test(n)||(/^clav/.test(n)&&Math.abs(SP[i*3])>.15))continue;const k=Math.floor(SP[i*3+1]/.04);let o=bins.get(k);if(!o)bins.set(k,o={x:[],z:[],n:{}});o.x.push(Math.abs(SP[i*3]));o.z.push(SP[i*3+2]);const bn=/^clav/.test(n)?BI.lumbar2:dom[i];o.n[bn]=(o.n[bn]||0)+1}
+ const trunk=[];for(const [k,o] of bins){if(o.x.length<30)continue;const z0=q(o.z,.03),z1=q(o.z,.97);trunk.push({y:(k+.5)*.04,a:Math.min(.17,q(o.x,.93)),b:(z1-z0)/2,z:(z0+z1)/2,bone:+Object.keys(o.n).sort((x,y)=>o.n[y]-o.n[x])[0]})}
+ const hc=new THREE.Vector3(),hv=[],p=new THREE.Vector3();for(let i=0;i<NV;i++)if(dom[i]==BI.head){hv.push(i);hc.add(p.fromArray(SP,i*3))}hc.divideScalar(hv.length);
+ SELF={seg,trunk,hc,hr:q(hv.map(i=>p.fromArray(SP,i*3).distanceTo(hc)),.5)}}
+function segDist(p1,q1,p2,q2){const d1=q1.clone().sub(p1),d2=q2.clone().sub(p2),r=p1.clone().sub(p2),a=d1.lengthSq(),e=d2.lengthSq(),f=d2.dot(r),c=d1.dot(r),b=d1.dot(d2),den=a*e-b*b,cl=x=>Math.max(0,Math.min(1,x));
+ let s=den>1e-9?cl((b*f-c*e)/den):0,t=(b*s+f)/e;if(t<0){t=0;s=cl(-c/a)}else if(t>1){t=1;s=cl((b-c)/a)}return p1.clone().addScaledVector(d1,s).distanceTo(p2.clone().addScaledVector(d2,t))}
+/* 겹친 깊이(m)를 부위 쌍마다 돌려줍니다 */
+function selfPen(){if(!SELF)selfInit();scene.updateMatrixWorld(true);skel.update();const out={},W={},keys=Object.keys(SELF.seg);
+ for(const k of keys){const g=SELF.seg[k],a=skin.worldToLocal(g.a.getWorldPosition(new THREE.Vector3())),b=skin.worldToLocal(g.b.getWorldPosition(new THREE.Vector3()));W[k]={a:a.clone().lerp(b,g.t0),b,g}}
+ for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){const A=W[keys[i]],C=W[keys[j]];if(A.g.arm==C.g.arm&&A.g.S==C.g.S)continue;const d=A.g.r+C.g.r-segDist(A.a,A.b,C.a,C.b);if(d>0)out[keys[i]+keys[j]]=d}
+ const inv={},to=b=>{if(!inv[b]){const m=new THREE.Matrix4().fromArray(skel.boneMatrices,b*16).premultiply(skin.bindMatrixInverse).multiply(skin.bindMatrix);inv[b]=m.invert()}return inv[b]};
+ const p=new THREE.Vector3(),l=new THREE.Vector3();
+ for(const k of keys){const A=W[k],r=A.g.r;for(let n=0;n<=4;n++){p.copy(A.a).lerp(A.b,n/4);
+   for(const c of SELF.trunk){l.copy(p).applyMatrix4(to(c.bone));if(Math.abs(l.y-c.y)>.02)continue;const ea=c.a+r,eb=c.b+r,v=Math.hypot(l.x/ea,(l.z-c.z)/eb);if(v<1){const key=k+'trunk';out[key]=Math.max(out[key]||0,(1-v)*Math.min(ea,eb))}}
+   const d=SELF.hr+r-l.copy(p).applyMatrix4(to(BI.head)).distanceTo(SELF.hc);if(d>0)out[k+'head']=Math.max(out[k+'head']||0,d)}}
+ return out}
+/* 살이 눌리는 만큼(3cm)은 허용하고, 이미 겹쳐 있던 곳은 더 깊어지지만 않게 합니다 */
+const SOFT=.03;
+/* 다리끼리(허벅지·종아리·발)는 겹쳐 꼬여 보이지 않게 거의 허용하지 않습니다 */
+const LEGS=/^(th|sh|ft)[LR](th|sh|ft)[LR]$/;
+const selfOK=(p0,p1)=>Object.keys(p1).every(k=>p1[k]<=Math.max(LEGS.test(k)?.004:SOFT,p0[k]||0)+.002);
+/* 관절을 바꿀 때 치료대나 다른 신체 부위에 닿으면 닿는 지점까지만 움직입니다. 조금씩 나눠 움직여 건너뛰지 않게 합니다 */
+function setVc(j,i,v,useSym,couchOnly){const a=j.axes[i],old=a.v;v=+v;if(v===old)return;const pv=j.id=='pv',p0=pv?0:penCheck(),s0=couchOnly?null:selfPen(),lim=Math.max(p0,.018)+.001;let why='';
+ const ok=x=>{setV(j,i,x,useSym);if(s0&&!selfOK(s0,selfPen())){why='BODY';return false}if(!pv&&penCheck()>lim){why='COUCH';return false}return true};
+ const n=Math.max(1,Math.ceil(Math.abs(v-old)/5));let lo=old;
+ for(let k=1;k<=n;k++){const x=old+(v-old)*k/n;if(ok(x)){lo=x;continue}let hi=x;for(let it=0;it<5;it++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}setV(j,i,lo,useSym);limFlash(why);return}}
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_bc=new THREE.Vector3();
 function bindPoint(h){const f=h.face,lp=proxy.worldToLocal(h.point.clone());_a.fromArray(proxyPos,f.a*3);_b.fromArray(proxyPos,f.b*3);_c.fromArray(proxyPos,f.c*3);
  THREE.Triangle.getBarycoord(lp,_a,_b,_c,_bc);const o=new THREE.Vector3();for(const [v,w] of [[f.a,_bc.x],[f.b,_bc.y],[f.c,_bc.z]])o.add(_t.fromArray(SP,v*3).multiplyScalar(w));return o}
@@ -504,10 +580,10 @@ function regionPaint(k){const g=.012,seen=new Set(),flat=[];for(let i=0;i<NV;i++
 /* 기본 자세(1번)를 불러옵니다 */
 function loadStarter(k){const st=ST[k];if(!st)return;applyT({n:'기본 자세',fa:1,site:k,pos:st.pos,head:st.head,v:st.v,p:regionPaint(k)})}
 const sameT=(a,b)=>a.n==b.n&&(a.site||'')==(b.site||'');
-function snap(n){const v={};J.forEach(j=>{const a=j.axes.map(x=>x.v);if(a.some(x=>x))v[j.id]=a});return{n,fa:1,site:curSite,pos:$('pos').value,head:$('head').value,v,p:tmkOn?getPaint():null}}
+function snap(n){const v={};J.forEach(j=>{const a=j.axes.map(x=>x.v);if(a.some(x=>x))v[j.id]=a});return{n,fa:1,site:curSite,pos:$('pos').value,head:$('head').value,tilt:tiltDeg(),v,p:tmkOn?getPaint():null}}
 /* 회내·회외 축이 생기기 전 템플릿은 아래팔이 모형 원래 자세(회외 90°)였으므로 그대로 보이게 바꿉니다 */
 function legacyV(v){const o={...v};for(const id of ['elL','elR']){const a=(o[id]||[0]).slice(0,1);a[1]=-90;o[id]=a}return o}
-function applyT(t){$('tmsg').textContent='';$('pos').value=t.pos;$('head').value=t.head;posture();pose(t.fa?t.v:legacyV(t.v));if(t.site&&SL[t.site])curSite=t.site;if(t.p){undo.push(getPaint());setPaint(t.p)}paint()}
+function applyT(t){$('tmsg').textContent='';$('pos').value=t.pos;$('head').value=t.head;setTilt(t.tilt);posture();pose(t.fa?t.v:legacyV(t.v));if(t.site&&SL[t.site])curSite=t.site;if(t.p){undo.push(getPaint());setPaint(t.p)}paint()}
 /* 부위 버튼: 누르면 그 부위의 자세 목록 창이 뜹니다 */
 const cntOf=k=>T.filter(t=>(SL[t.site]?t.site:'-')==k).length+(typeof TEAM!='undefined'&&TEAM.on?TEAM.list.filter(x=>(SL[x.t.site]?x.t.site:'-')==k).length:0);
 function renderT(){const g=$('sitegrid'),btn=(k,txt)=>{const c=cntOf(k);return'<button class="sbtn'+(!$('tp').hidden&&tpSite==k?' on':'')+'" data-k="'+k+'" title="'+siteName(k)+'">'+txt+(c?'<sup>+'+c+'</sup>':'')+'</button>'};
@@ -538,7 +614,7 @@ async function teamDel(x){if(!confirm('팀 목록의 “'+x.t.n+'”('+x.author+
  try{const {st,j}=await teamCall('DELETE','/'+encodeURIComponent(x.id));if(st==200&&j&&j.ok){TEAM.list=TEAM.list.filter(y=>y.id!==x.id);if(curIdx==='t:'+x.id)curIdx=null;$('tmsg').textContent='팀 목록에서 “'+x.t.n+'”을(를) 지웠어요.'}else $('tmsg').textContent=st==401?'팀 비밀번호가 맞지 않아 지우지 못했어요.':'지우지 못했어요. 잠시 뒤 다시 해 보세요.'}catch(e){$('tmsg').textContent='지우지 못했어요. 인터넷 연결을 확인해 주세요.'}teamNote();renderT()}
 const tsite=t=>SL[t.site]?t.site:'-';
 const tDate=ms=>{const d=new Date(ms);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()};
-const posTxt=t=>(t.pos=='supine'?'Supine':t.pos=='prone'?'Prone':'Lateral')+', '+(t.head=='1'?'Head first':'Feet first')+(t.p?', with mark':'');
+const posTxt=t=>(t.pos=='supine'?'Supine':t.pos=='prone'?'Prone':'Lateral')+', '+(t.head=='1'?'Head first':'Feet first')+(t.tilt?', '+tiltName(t.tilt):'')+(t.p?', with mark':'');
 function renderTP(){const k=tpSite,box=$('tp'),mine=T.map((t,i)=>({t,i})).filter(({t})=>tsite(t)==k),team=TEAM.on?TEAM.list.filter(x=>tsite(x.t)==k):[];
  let h='<div class="hd"><h3>'+esc(siteName(k))+' positions</h3><button class="x" id="tpx" aria-label="닫기">×</button></div><ol>';let n=1;
  if(ST[k])h+='<li data-s="1" class="'+(curIdx==='s'?'cur':'')+'"><b>'+(n++)+'</b><span>Default</span><small>'+esc(ST[k].d)+'</small></li>';
@@ -564,7 +640,7 @@ function snapView(){cam.position.set(tg.x+dist*Math.cos(el)*Math.sin(az),tg.y+di
  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(cv,0,0);J.forEach((j,i)=>j.root.visible=vis[i]);bc.visible=bv;return c}
 let capShot=null;
 function composeCap(){const sh=capShot,cm=($('capc')?$('capc').value:'').trim(),W=sh.width,sc=W/1000,pad=18*sc,g0=document.createElement('canvas').getContext('2d');
- const info=$('pos').selectedOptions[0].text+' · '+$('head').selectedOptions[0].text+(curSite&&SL[curSite]?' · '+SL[curSite]:'')+(vName?' · '+vName+' view':''),dt=new Date(),ds=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+ const info=$('pos').selectedOptions[0].text+' · '+$('head').selectedOptions[0].text+(tiltDeg()?' · '+tiltName(tiltDeg()):'')+(curSite&&SL[curSite]?' · '+SL[curSite]:'')+(vName?' · '+vName+' view':''),dt=new Date(),ds=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
  const F1=Math.round(20*sc)+'px "Segoe UI",Arial,"Noto Sans KR","Malgun Gothic",sans-serif',F2=Math.round(15*sc)+'px "Segoe UI",Arial,"Noto Sans KR","Malgun Gothic",sans-serif';
  const wrap=(t,f,mw)=>{g0.font=f;const L=[];t.split('\n').forEach(par=>{let cur='';for(const ch of par.split(/(\s+)/)){const tr=cur+ch;if(g0.measureText(tr).width>mw&&cur.trim()){L.push(cur.trimEnd());cur=ch.trimStart()}else cur=tr;while(g0.measureText(cur).width>mw&&cur.length>1){let k=cur.length;while(k>1&&g0.measureText(cur.slice(0,k)).width>mw)k--;L.push(cur.slice(0,k));cur=cur.slice(k)}}L.push(cur)});return L};
  const cl=cm?wrap(cm,F1,W-2*pad):[],pl=$('capj')&&$('capj').checked?wrap(poseLines().join('   '),F2,W-2*pad):[],lh1=28*sc,lh2=21*sc,band=pad*2+lh2+(cl.length?cl.length*lh1+8*sc:0)+(pl.length?pl.length*lh2+6*sc:0);
@@ -574,7 +650,7 @@ function composeCap(){const sh=capShot,cm=($('capc')?$('capc').value:'').trim(),
  if(cl.length){g.font=F1;g.fillStyle='#eef1f3';cl.forEach(l=>{y+=lh1;g.fillText(l,pad,y)});y+=8*sc}
  if(pl.length){g.font=F2;g.fillStyle='#aab3ba';pl.forEach(l=>{y+=lh2;g.fillText(l,pad,y)})}return c}
 function capPreview(){const c=composeCap();$('capimg').src=c.toDataURL('image/png')}
-function capText(){const info=$('pos').selectedOptions[0].text+' · '+$('head').selectedOptions[0].text+(curSite&&SL[curSite]?' · '+SL[curSite]:'');return[info,($('capc').value||'').trim(),($('capj').checked?poseLines().join('\n'):'')].filter(Boolean).join('\n\n')}
+function capText(){const info=$('pos').selectedOptions[0].text+' · '+$('head').selectedOptions[0].text+(tiltDeg()?' · '+tiltName(tiltDeg()):'')+(curSite&&SL[curSite]?' · '+SL[curSite]:'');return[info,($('capc').value||'').trim(),($('capj').checked?poseLines().join('\n'):'')].filter(Boolean).join('\n\n')}
 $('bcap').onclick=()=>{capShot=snapView();dlgOpen('Capture & Share',
  '<img id="capimg" alt="캡쳐한 자세"><textarea id="capc" rows="3" placeholder="코멘트 (예: 왼팔 외전 80°, 무릎 받침 사용)" style="margin-top:8px"></textarea><label class="ck"><input type="checkbox" id="capj" checked>관절 각도도 이미지에 넣기</label>'+
  '<div class="row"><button id="capcopy" class="tool on">Copy image</button><button id="capsave">Save PNG</button><button id="captxt">Copy text</button><button id="capre">Recapture</button></div><div class="dm" id="capm">이미지를 복사해 메신저나 메일에 붙여넣거나, PNG로 저장해 보내세요. 이미지는 이 브라우저 안에서만 만들어요.</div>');
@@ -603,6 +679,7 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
  const w=stage.clientWidth,h=stage.clientHeight;renderer.setViewport(0,0,w,h);renderer.setScissorTest(false);renderer.clear();renderer.render(scene,cam);
  body.getWorldQuaternion(_q);oR.quaternion.copy(_q);_d.copy(cam.position).sub(tg).normalize().multiplyScalar(4.2);oC.position.copy(_d);oC.up.copy(cam.up);oC.lookAt(0,0,0);
  renderer.setScissorTest(true);renderer.setScissor(7,7,98,98);renderer.setViewport(7,7,98,98);renderer.clearDepth();renderer.render(oS,oC);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+ if(!drag){const k=[$('pos').value,$('head').value,tiltDeg(),...J.flatMap(j=>j.axes.map(a=>a.v))].join();if(k!==restKey){restKey=k;fitCouch()}}
  updJL();placeRP();requestAnimationFrame(loop)})();
 /* 각도 창 위치: 고른 관절의 링 가까이에서, 몸을 가장 덜 가리는 자리를 고릅니다. 드래그·입력 중에는 움직이지 않아요 */
 var rpKey,rpPos=null,rpFix=null;
@@ -614,7 +691,7 @@ var rpKey,rpPos=null,rpFix=null;
 function placeRP(){if(!sel||rp.hidden){rpPos=null;return}
  const W=stage.clientWidth,H=stage.clientHeight,pw=rp.offsetWidth,ph=rp.offsetHeight,tp=$('tp');
  if(rpFix){const x=Math.max(0,Math.min(W-pw,rpFix[0])),y=Math.max(0,Math.min(H-ph,rpFix[1]));rpPos=[x,y];rp.style.left=x+'px';rp.style.top=y+'px';return}
- const key=[sel.id,az,el,dist,tg.x,tg.y,tg.z,W,H,pw,ph,tp.hidden,$('pos').value,$('head').value,...J.flatMap(j=>j.axes.map(a=>a.v))].join();
+ const key=[sel.id,az,el,dist,tg.x,tg.y,tg.z,W,H,pw,ph,tp.hidden,$('pos').value,$('head').value,tiltDeg(),...J.flatMap(j=>j.axes.map(a=>a.v))].join();
  if(key===rpKey||(rpPos&&(drag||two||rp.contains(document.activeElement))))return;rpKey=key;
  updateProxy();scene.updateMatrixWorld(true);cam.updateMatrixWorld();
  const v=new THREE.Vector3(),px=()=>{v.project(cam);return[(v.x+1)/2*W,(1-v.y)/2*H,v.z]};
@@ -634,7 +711,7 @@ function placeRP(){if(!sel||rp.hidden){rpPos=null;return}
  if(rpPos){const c=fit(...rpPos);if(score(c)<=bs+60)best=c}
  rpPos=best;rp.style.left=best[0]+'px';rp.style.top=best[1]+'px'}
 /* 3D 관절 이름표: 자세 조절 모드에서 주요 관절 옆에 Lt Knee 같은 이름을 작게 띄웁니다 */
-function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked&&mode=='pose';box.hidden=!on;if(!on)return;if(!box.childElementCount){J.forEach(j=>{const t=j.id.slice(0,2);if(!/^(ws|nk|sh|el|wr|hp|kn|an)$/.test(t)&&!0)return;const e=document.createElement('span'),S=j.id[2];e.className=S||'';e.textContent=(S=='L'?'Lt ':S=='R'?'Rt ':'')+({ws:'Trunk',nk:'Neck'}[t]||JN[t]);e.dataset.id=j.id;box.appendChild(e)})}
+function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked&&mode=='pose';box.hidden=!on;if(!on)return;if(!box.childElementCount){J.forEach(j=>{const t=j.id.slice(0,2);if(!/^(ws|nk|sh|el|wr|hp|kn|an)$/.test(t)&&!0)return;const e=document.createElement('span'),S=j.id[2];e.className=S||'';e.textContent=(S=='L'?'Lt ':S=='R'?'Rt ':'')+({ws:'Trunk',nk:'Neck',pv:'Pelvis'}[t]||JN[t]);e.dataset.id=j.id;box.appendChild(e)})}
  const w=stage.clientWidth,h=stage.clientHeight,v=new THREE.Vector3();box.querySelectorAll('span').forEach(e=>{const j=J.find(q=>q.id==e.dataset.id);j.obj.getWorldPosition(v);v.project(cam);const vis=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;e.style.display=vis?'':'none';if(vis){e.style.left=((v.x+1)/2*w)+'px';e.style.top=((1-v.y)/2*h)+'px'}e.classList.toggle('on',sel===j)})}
 /* ---------- 사진으로 자세 맞추기: 브라우저 안에서 자세 인식 모델로 관절 위치를 읽고, 모델의 관절 각도를 맞춥니다. 사진은 어디로도 보내지 않습니다 ---------- */
 {const MPV='0.5.1675469404',MPB='https://cdn.jsdelivr.net/npm/@mediapipe/pose@'+MPV+'/';let mp=null,mpP=null,PH=null,FIT=null,PHS=[];const MAXP=4;
@@ -778,7 +855,7 @@ function updJL(){const box=$('jlab');if(!box)return;const on=$('jlabck').checked
  const [gs,bs]=grp('Share','완성한 자세를 사진으로 찍고 코멘트를 붙여 동료와 나누거나, 저장한 템플릿을 내보내고 가져와요.');bs.append($('shrow'));$('shhold').remove();
  V.innerHTML='';V.append(gm,gv,gk,gs);$('mkhold').remove();
  const fit=()=>{const h=V.offsetHeight;$('vtitle').style.top=h+'px';document.querySelectorAll('.tp,.rp').forEach(e=>e.style.top=(h+28)+'px');$('dlg').style.paddingTop=(h+10)+'px'};new ResizeObserver(fit).observe(V);fit()}
-window.__app={snapView,setVc,penCheck,setView,hlRing,bw:{si:MD.si,sw:MD.sw,names:HB.map(b=>b.n)},J,setV,pose,PR,setMode,hit,paintAt,getPaint,setPaint,dabs:()=>dabs,cam,set view(v){[az,el,dist]=v},tg,setSel,applyT,snap,updateProxy,proxy};window.__ready=1;
+window.__app={selfPen,snapView,setVc,penCheck,setView,hlRing,bw:{si:MD.si,sw:MD.sw,names:HB.map(b=>b.n)},J,setV,pose,PR,setMode,hit,paintAt,getPaint,setPaint,dabs:()=>dabs,cam,set view(v){[az,el,dist]=v},tg,setSel,applyT,snap,updateProxy,proxy};window.__ready=1;
 
 /* ---------- 사진에 직접 표시: 끌어 찍은 관절 선의 방향이, 지금 3D 화면에 보이는 모델의 선 방향과 같아지도록 해당 관절만 맞춥니다 ---------- */
 const MN=(()=>{
@@ -842,7 +919,7 @@ const MN=(()=>{
 /* ---------- 왼쪽 위 관절 목록 ---------- */
 {const box=document.createElement('div');box.className='jlist';box.id='jlist';
  const b=(id,t)=>'<button type="button" data-j="'+id+'" title="'+t+'">'+t+'</button>';
- box.innerHTML='<button type="button" id="jltog"></button><div class="jg" id="jlg">'+b('nk','Neck')+b('ws','Trunk')+'<span class="jh">Lt</span><span class="jh">Rt</span>'
+ box.innerHTML='<button type="button" id="jltog"></button><div class="jg" id="jlg">'+b('nk','Neck')+b('ws','Trunk')+b('pv','Pelvis')+'<span></span>'+'<span class="jh">Lt</span><span class="jh">Rt</span>'
   +[['sh','Shoulder'],['el','Elbow'],['wr','Wrist'],['th','Thumb'],['f2','Index'],['f3','Middle'],['f4','Ring'],['f5','Little'],['hp','Hip'],['kn','Knee'],['an','Ankle'],['to','Toes']].map(([k,t])=>b(k+'L',t)+b(k+'R',t)).join('')+'</div>';
  stage.appendChild(box);
  const open=v=>{$('jlg').hidden=!v;$('jltog').textContent='Joints '+(v?'▾':'▸')};open(innerWidth>800);
