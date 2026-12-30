@@ -114,6 +114,8 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 .jlist .jg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;overflow:auto;min-height:0}.jlist .jg[hidden]{display:none}
 .jlist .jg button{padding:1px 2px;font-size:11px;white-space:nowrap}.jlist .jg button.on{background:var(--acc);border-color:#5b95db;color:#fff}
 .jlist .jh{text-align:center;color:var(--mute);font-size:10.5px}
+.tp .hd{cursor:move;touch-action:none;user-select:none}
+.tp .ovr{font-size:11px;padding:2px 6px;white-space:nowrap}
 </style></head><body>
 <div class="app">
 <div id="stage"><div id="load" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px">인체 모델을 불러오는 중이에요…</div><div class="views" id="views"></div><div id="mkhold" hidden><div class="tgb" id="mkg" title="Mark 모드에서 몸 위를 드래그해 치료 부위를 칠해요. 크기를 키우면 큰 부위를 빨리 칠할 수 있어요."><input type="color" id="mk" value="#ef4444" aria-label="색"><button id="bbrush" class="tool on">Brush</button><button id="berase" class="tool">Eraser</button><span class="vs"></span><span class="lbl">Size</span><input type="range" id="bsz" min="1" max="10" step=".5" value="3" aria-label="브러시 크기"><output id="bszo">3cm</output><span class="vs"></span><button id="bundo">Undo</button><button id="bclr">Clear all</button></div></div><div class="vtitle" id="vtitle"></div><div class="ori"></div><div id="jlab" class="jlab"></div><div class="tp" id="tp" hidden></div><div id="dphold" hidden><div class="dsp" id="dsp"><div class="dr"><label class="ck" title="갠트리 표시"><input type="checkbox" id="gantryck" checked>Gantry</label><span class="sw"><button class="tool skc" data-c="apricot" title="피부 색: 살구" aria-label="피부 색 살구"><i style="background:#f0bf9f"></i></button><button class="tool skc" data-c="green" title="피부 색: 연두" aria-label="피부 색 연두"><i style="background:#a9d38c"></i></button><button class="tool skc" data-c="gray" title="피부 색: 회색" aria-label="피부 색 회색"><i style="background:#b9bec4"></i></button></span><label class="ck" title="앞면·뒷면 색 구분"><input type="checkbox" id="tintck" checked>Ant/Post</label></div><div class="dr" title="피부 투명도: 높이면 피부 너머로 뼈가 보여요"><span class="lbl">Skin</span><input type="range" id="skinT" min="0" max="100" step="1" value="50" aria-label="피부 투명도"><input type="number" class="num" id="skinTn" min="0" max="100" step="1" value="50" aria-label="피부 투명도 숫자"></div><div class="dr" title="뼈 투명도: 낮추면 뼈가 보여요"><span class="lbl">Bone</span><input type="range" id="boneT" min="0" max="100" step="1" value="50" aria-label="뼈 투명도"><input type="number" class="num" id="boneTn" min="0" max="100" step="1" value="50" aria-label="뼈 투명도 숫자"></div></div></div><div id="shhold" hidden><div class="row sh" id="shrow"><button id="bcap">Capture</button><button id="bexp">Export</button><button id="bimp">Import</button></div></div><div class="dlg" id="dlg" hidden><div class="dbox"><div class="dhd"><b id="dttl"></b><button class="x" id="dx" aria-label="닫기">×</button></div><div id="dbody"></div></div></div><div class="hint" id="hint"></div><div class="legend"><i style="background:#f0bf9f"></i>Anterior 앞면<i style="background:#7d839c;margin-left:6px"></i>Posterior 뒷면</div></div>
@@ -125,7 +127,7 @@ details{border-top:1px solid var(--line)}summary{font-size:12px}
 <div class="row" style="margin-top:8px;flex-wrap:nowrap" title="몸의 머리-발 방향 축을 기준으로 한쪽을 들어 비스듬하게 눕혀요"><span style="font-size:11.5px;color:var(--mute);white-space:nowrap">Oblique</span><select id="tside" aria-label="들어 올릴 쪽"><option value="-1">Rt side up</option><option value="1">Lt side up</option></select><input type="range" id="tilt" min="0" max="45" step="1" value="0" aria-label="기울기" style="flex:1;min-width:0;accent-color:#4a8fe0"><input type="number" class="num" id="tiltn" min="0" max="45" step="1" value="0" aria-label="기울기 각도" style="width:44px">°</div>
 <div class="row" style="margin-top:5px" id="tiltq"><button data-t="0">0°</button><button data-t="15">15°</button><button data-t="30">30°</button><button data-t="45">45°</button></div>
 </section>
-<section class="sec"><h2>Position Presets</h2><div class="row" id="presets"></div>
+<section class="sec"><h2>Position Presets</h2><div class="row" style="margin-bottom:6px"><button id="pundo" disabled title="직전 자세로 되돌려요 (Ctrl+Z)">↶ 자세 되돌리기</button></div><div class="row" id="presets"></div>
 <label class="ck"><input type="checkbox" id="sym">좌우 동시 움직임</label>
 <div class="row" style="margin:2px 0 4px"><span style="font-size:12px;color:var(--mute)">지금 자세를 좌우 같게</span><button id="mirLR" title="왼쪽(Lt) 팔다리 각도를 오른쪽에 그대로 씁니다">Lt → Rt</button><button id="mirRL" title="오른쪽(Rt) 팔다리 각도를 왼쪽에 그대로 씁니다">Rt → Lt</button></div>
 <label class="ck"><input type="checkbox" id="jlabck" checked>3D 모델에 관절 이름 보기</label>
@@ -425,6 +427,18 @@ function penCheck(){scene.updateMatrixWorld(true);skel.update();for(let b=0;b<NB
   const wy=M[1]*x+M[5]*y+M[9]*z+M[13];if(wy>=0)continue;const wx=M[0]*x+M[4]*y+M[8]*z+M[12],wz=M[2]*x+M[6]*y+M[10]*z+M[14];if(Math.abs(wx)<.25&&Math.abs(wz)<1.2&&-wy>pen)pen=-wy}return pen}
 let limT=-1e9,limK='COUCH';function limFlash(k){limK=k;limT=performance.now();vtitle();setTimeout(vtitle,1300)}
 couchReady=true;fitCouch();
+/* 자세 되돌리기: 조작이 끝나고 잠깐 멈추면 직전 자세를 기록합니다(체위·방향·기울기·관절 각도) */
+var hist=[],histNow=null,histKey='',histAt=0,histSeen='',pressed=false;
+function poseState(){return{pos:$('pos').value,head:$('head').value,tilt:tiltDeg(),j:J.map(j=>j.axes.map(a=>a.v))}}
+function histPush(st,k){if(histNow){hist.push(histNow);if(hist.length>100)hist.shift()}histNow=st;histKey=k;$('pundo').disabled=!hist.length}
+function histTick(now){const st=poseState(),k=JSON.stringify(st);if(k===histKey){histSeen=k;return}if(k!==histSeen){histSeen=k;histAt=now}if(!histNow||(!drag&&!pressed&&now-histAt>300))histPush(st,k)}
+function poseUndo(){const st=poseState(),k=JSON.stringify(st);if(k!==histKey)histPush(st,k);const p=hist.pop();if(!p)return;
+ $('pos').value=p.pos;$('head').value=p.head;setTilt(p.tilt);$('tiltn').value=Math.abs(p.tilt);J.forEach((j,n)=>p.j[n].forEach((v,i)=>setV(j,i,v,false)));posture();rpKey='';
+ histNow=p;histKey=histSeen=JSON.stringify(poseState());$('pundo').disabled=!hist.length}
+$('pundo').onclick=poseUndo;
+addEventListener('pointerdown',()=>pressed=true,true);for(const t of ['pointerup','pointercancel','blur'])addEventListener(t,()=>pressed=false,true);
+/* Ctrl+Z(⌘Z): Positioning에서는 자세, Mark에서는 마킹을 되돌립니다. 글자 입력 중에는 건드리지 않습니다 */
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.code!='KeyZ')return;const a=document.activeElement;if(a&&(a.tagName=='TEXTAREA'||(a.tagName=='INPUT'&&a.type=='text')))return;e.preventDefault();if(a&&a.type=='number')a.blur();mode=='paint'?$('bundo').click():poseUndo()});
 /* 신체끼리 겹침 판정: 팔다리는 굵기를 가진 선분, 몸통은 높이별 타원, 머리는 구로 근사합니다 */
 let SELF=null;
 function selfInit(){const dom=new Int16Array(NV);for(let i=0;i<NV;i++){let b=0,w=-1;for(let k=0;k<4;k++)if(MD.sw[i*4+k]>w){w=MD.sw[i*4+k];b=MD.si[i*4+k]}dom[i]=b}
@@ -597,10 +611,12 @@ function regionPaint(k){const g=.012,seen=new Set(),flat=[];for(let i=0;i<NV;i++
 /* 기본 자세(1번)를 불러옵니다 */
 function loadStarter(k){const st=ST[k];if(!st)return;applyT({n:'기본 자세',fa:1,site:k,pos:st.pos,head:st.head,v:st.v,p:regionPaint(k)})}
 const sameT=(a,b)=>a.n==b.n&&(a.site||'')==(b.site||'');
-function snap(n){const v={};J.forEach(j=>{const a=j.axes.map(x=>x.v);if(a.some(x=>x))v[j.id]=a});return{n,fa:1,site:curSite,pos:$('pos').value,head:$('head').value,tilt:tiltDeg(),v,p:tmkOn?getPaint():null}}
+/* 기울기·투명도는 v._set에도 함께 넣습니다: 팀 서버가 새 항목을 버려도 자세 값(v)과 같이 남도록 */
+function snap(n){const v={};J.forEach(j=>{const a=j.axes.map(x=>x.v);if(a.some(x=>x))v[j.id]=a});const tilt=tiltDeg(),so=[+$('skinT').value,+$('boneT').value];v._set=[tilt,...so];return{n,fa:1,site:curSite,pos:$('pos').value,head:$('head').value,tilt,so,v,p:tmkOn?getPaint():null}}
+const tTilt=t=>t.tilt??t.v?._set?.[0]??0,tOpa=t=>t.so??t.v?._set?.slice(1);
 /* 회내·회외 축이 생기기 전 템플릿은 아래팔이 모형 원래 자세(회외 90°)였으므로 그대로 보이게 바꿉니다 */
 function legacyV(v){const o={...v};for(const id of ['elL','elR']){const a=(o[id]||[0]).slice(0,1);a[1]=-90;o[id]=a}return o}
-function applyT(t){$('tmsg').textContent='';$('pos').value=t.pos;$('head').value=t.head;setTilt(t.tilt);posture();pose(t.fa?t.v:legacyV(t.v));if(t.site&&SL[t.site])curSite=t.site;if(t.p){undo.push(getPaint());setPaint(t.p)}paint()}
+function applyT(t){$('tmsg').textContent='';$('pos').value=t.pos;$('head').value=t.head;setTilt(tTilt(t));{const o=tOpa(t);if(o&&o.length==2){$('skinT').value=o[0];$('boneT').value=o[1];applyOpacity()}}posture();pose(t.fa?t.v:legacyV(t.v));if(t.site&&SL[t.site])curSite=t.site;if(t.p){undo.push(getPaint());setPaint(t.p)}paint()}
 /* 부위 버튼: 누르면 그 부위의 자세 목록 창이 뜹니다 */
 const cntOf=k=>T.filter(t=>(SL[t.site]?t.site:'-')==k).length+(typeof TEAM!='undefined'&&TEAM.on?TEAM.list.filter(x=>(SL[x.t.site]?x.t.site:'-')==k).length:0);
 function renderT(){const g=$('sitegrid'),btn=(k,txt)=>{const c=cntOf(k);return'<button class="sbtn'+(!$('tp').hidden&&tpSite==k?' on':'')+'" data-k="'+k+'" title="'+siteName(k)+'">'+txt+(c?'<sup>+'+c+'</sup>':'')+'</button>'};
@@ -612,7 +628,9 @@ function renderT(){const g=$('sitegrid'),btn=(k,txt)=>{const c=cntOf(k);return'<
  if(cntOf('-'))h+='<div class="sg2" style="grid-template-columns:1fr auto"><span>Earlier (no site)</span>'+btn('-','Open')+'</div>';
  g.innerHTML=h;g.querySelectorAll('.sbtn').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(!$('tp').hidden&&tpSite==k){closeTP();return}openTP(k)});if(!$('tp').hidden)renderTP()}
 let tpSite=null;
-function openTP(k){tpSite=k;curIdx=null;if(SL[k])curSite=k;$('tp').hidden=false;renderTP();renderT();if(TEAM.on)teamLoad()}
+/* 부위마다 마지막으로 불러온 자세를 기억해, 창을 닫았다 열어도 그 줄에 덮어쓰기 버튼이 보이게 합니다 */
+const lastUsed={};
+function openTP(k){tpSite=k;{const r=lastUsed[k],i=r&&typeof r=='object'?T.indexOf(r):-1;curIdx=i>=0?i:typeof r=='string'?r:null}if(SL[k])curSite=k;$('tp').hidden=false;renderTP();renderT();if(TEAM.on)teamLoad()}
 function closeTP(){$('tp').hidden=true;tpSite=null;renderT()}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* 팀 공용 템플릿: 사이트에 /api/templates 서버가 있으면 팀원 모두가 같은 목록을 써요. 없으면(미리보기·한 파일 버전) 이 브라우저 목록만 써요. 자세 정보만 보내요. */
@@ -627,20 +645,29 @@ function askAuthor(){let a=lsGet(AK);if(!a){a=(prompt('팀 목록에 함께 보�
 async function teamCall(method,path,body){let r=await teamFetch(method,path,body);if(r.st==401){const k=(prompt(lsGet(KK)?'팀 비밀번호가 맞지 않아요. 다시 입력해 주세요':'팀 비밀번호를 입력해 주세요')||'').trim();if(!k)return r;lsSet(KK,k);r=await teamFetch(method,path,body);if(r.st==401)lsSet(KK,'')}return r}
 async function teamSave(s){const author=askAuthor();if(!author){$('tmsg').textContent='이름이 있어야 팀 목록에 올릴 수 있어요.';return}$('tmsg').textContent='팀 목록에 올리는 중이에요…';
  try{const {st,j}=await teamCall('POST','',{author,t:s});if(st==200&&j&&j.ok){TEAM.list.push(j.item);curIdx='t:'+j.item.id;$('tmsg').textContent='“'+s.n+'”을(를) 팀 목록 '+siteName(s.site)+'에 올렸어요.'}else $('tmsg').textContent=st==401?'팀 비밀번호가 맞지 않아 올리지 못했어요.':st==413?'표시한 부위가 너무 커서 올리지 못했어요. 표시 없이 올려 보세요.':'팀 목록에 올리지 못했어요. 잠시 뒤 다시 해 보세요.'}catch(e){$('tmsg').textContent='팀 목록에 올리지 못했어요. 인터넷 연결을 확인해 주세요.'}teamNote();renderT()}
+/* 서버에는 수정 기능이 없으므로 새로 올리고, 올라간 것을 확인한 뒤에만 예전 것을 지웁니다 */
+async function teamOverwrite(id,k){const x=TEAM.list.find(y=>y.id===id);if(!x||!confirm('팀 목록의 “'+x.t.n+'”('+x.author+') 템플릿을 지금 자세로 덮어쓸까요? 팀원 모두에게 바뀌어 보여요.'))return;
+ const s=snap(x.t.n);s.site=x.t.site;if(!tmkOn)s.p=x.t.p;const n0=TEAM.list.length;await teamSave(s);if(TEAM.list.length<=n0)return;
+ const nw=TEAM.list[TEAM.list.length-1];lastUsed[k]=curIdx='t:'+nw.id;let ok=false;
+ try{const {st,j}=await teamCall('DELETE','/'+encodeURIComponent(id));ok=st==200&&!!(j&&j.ok)}catch(e){}
+ if(ok)TEAM.list=TEAM.list.filter(y=>y.id!==id);$('tmsg').textContent=ok?'“'+s.n+'”에 덮어썼어요.':'새 자세는 올렸지만 예전 것을 지우지 못해 두 개가 남았어요.';teamNote();renderT()}
 async function teamDel(x){if(!confirm('팀 목록의 “'+x.t.n+'”('+x.author+') 자세를 지울까요? 팀원 모두의 목록에서 빠져요.'))return;
  try{const {st,j}=await teamCall('DELETE','/'+encodeURIComponent(x.id));if(st==200&&j&&j.ok){TEAM.list=TEAM.list.filter(y=>y.id!==x.id);if(curIdx==='t:'+x.id)curIdx=null;$('tmsg').textContent='팀 목록에서 “'+x.t.n+'”을(를) 지웠어요.'}else $('tmsg').textContent=st==401?'팀 비밀번호가 맞지 않아 지우지 못했어요.':'지우지 못했어요. 잠시 뒤 다시 해 보세요.'}catch(e){$('tmsg').textContent='지우지 못했어요. 인터넷 연결을 확인해 주세요.'}teamNote();renderT()}
 const tsite=t=>SL[t.site]?t.site:'-';
 const tDate=ms=>{const d=new Date(ms);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()};
-const posTxt=t=>(t.pos=='supine'?'Supine':t.pos=='prone'?'Prone':'Lateral')+', '+(t.head=='1'?'Head first':'Feet first')+(t.tilt?', '+tiltName(t.tilt):'')+(t.p?', with mark':'');
+const posTxt=t=>(t.pos=='supine'?'Supine':t.pos=='prone'?'Prone':'Lateral')+', '+(t.head=='1'?'Head first':'Feet first')+(tTilt(t)?', '+tiltName(tTilt(t)):'')+(t.p?', with mark':'');
 function renderTP(){const k=tpSite,box=$('tp'),mine=T.map((t,i)=>({t,i})).filter(({t})=>tsite(t)==k),team=TEAM.on?TEAM.list.filter(x=>tsite(x.t)==k):[];
  let h='<div class="hd"><h3>'+esc(siteName(k))+' positions</h3><button class="x" id="tpx" aria-label="닫기">×</button></div><ol>';let n=1;
  if(ST[k])h+='<li data-s="1" class="'+(curIdx==='s'?'cur':'')+'"><b>'+(n++)+'</b><span>Default</span><small>'+esc(ST[k].d)+'</small></li>';
- team.forEach(x=>{h+='<li data-t="'+esc(x.id)+'" class="'+(curIdx==='t:'+x.id?'cur':'')+'"><b>'+(n++)+'</b><span><i class="tbadge">Team</i>'+esc(x.t.n)+'</span><small>'+esc(posTxt(x.t))+' · '+esc(x.author)+' '+tDate(x.created)+'</small><button class="del" data-td="'+esc(x.id)+'" title="팀 목록에서 지우기">Delete</button></li>'});
- mine.forEach(({t,i})=>{h+='<li data-i="'+i+'" class="'+(curIdx===i?'cur':'')+'"><b>'+(n++)+'</b><span>'+(TEAM.on?'<i class="tbadge my">My</i>':'')+esc(t.n)+'</span><small>'+esc(posTxt(t))+'</small><span class="acts">'+(TEAM.on&&SL[t.site]?'<button class="shr" data-sh="'+i+'" title="이 자세를 팀 목록에도 올려요">Share</button>':'')+'<button class="del" data-d="'+i+'" title="이 자세 지우기">Delete</button></span></li>'});
+ team.forEach(x=>{h+='<li data-t="'+esc(x.id)+'" class="'+(curIdx==='t:'+x.id?'cur':'')+'"><b>'+(n++)+'</b><span><i class="tbadge">Team</i>'+esc(x.t.n)+'</span><small>'+esc(posTxt(x.t))+' · '+esc(x.author)+' '+tDate(x.created)+'</small><span class="acts">'+(curIdx==='t:'+x.id?'<button class="ovr" data-ot="'+esc(x.id)+'" title="지금 자세를 이 템플릿에 덮어써요">덮어쓰기</button>':'')+'<button class="del" data-td="'+esc(x.id)+'" title="팀 목록에서 지우기">Delete</button></span></li>'});
+ mine.forEach(({t,i})=>{h+='<li data-i="'+i+'" class="'+(curIdx===i?'cur':'')+'"><b>'+(n++)+'</b><span>'+(TEAM.on?'<i class="tbadge my">My</i>':'')+esc(t.n)+'</span><small>'+esc(posTxt(t))+'</small><span class="acts">'+(TEAM.on&&SL[t.site]?'<button class="shr" data-sh="'+i+'" title="이 자세를 팀 목록에도 올려요">Share</button>':'')+(curIdx===i?'<button class="ovr" data-om="'+i+'" title="지금 자세를 이 템플릿에 덮어써요">덮어쓰기</button>':'')+'<button class="del" data-d="'+i+'" title="이 자세 지우기">Delete</button></span></li>'});
  if(n==1)h+='<p class="sub">'+(ST[k]?'':'이 부위는 기본 자세가 없어요. ')+'저장된 자세가 없어요. 아래에서 지금 자세를 추가하세요.</p>';h+='</ol>';
  if(SL[k])h+='<div class="add"><div class="row"><input type="text" id="tname" placeholder="New position name" style="flex:1;min-width:0"><button id="tsave" title="이 브라우저에만 저장해요">Add current</button>'+(TEAM.on?'<button id="tteamsave" class="tool on" title="팀원 모두의 목록에 올려요">Add to team</button>':'')+'</div><label class="ck" style="font-size:12px"><input type="checkbox" id="tmk" '+(tmkOn?'checked':'')+'>Save with marked area</label>'+(TEAM.on?'<p class="sub" style="margin:2px 0 0">Add to team은 자세와 표시한 부위만 올려요. 사진과 환자 정보는 올리지 않아요.</p>':'')+'</div>';
  box.innerHTML=h;$('tpx').onclick=closeTP;
- box.querySelectorAll('li').forEach(li=>li.onclick=e=>{if(e.target.closest('button'))return;if(li.dataset.s){loadStarter(k);curIdx='s'}else if(li.dataset.t){const x=TEAM.list.find(y=>y.id===li.dataset.t);if(!x)return;applyT(x.t);curIdx='t:'+x.id}else{const i=+li.dataset.i;applyT(T[i]);curIdx=i}renderTP();$('tmsg').textContent=''});
+ box.querySelectorAll('li').forEach(li=>li.onclick=e=>{if(e.target.closest('button'))return;if(li.dataset.s){loadStarter(k);curIdx='s'}else if(li.dataset.t){const x=TEAM.list.find(y=>y.id===li.dataset.t);if(!x)return;applyT(x.t);curIdx='t:'+x.id;lastUsed[k]=curIdx}else{const i=+li.dataset.i;applyT(T[i]);curIdx=i;lastUsed[k]=T[i]}renderTP();$('tmsg').textContent=''});
+ box.querySelectorAll('.ovr[data-om]').forEach(b=>b.onclick=()=>{const i=+b.dataset.om,old=T[i];if(!old||!confirm('“'+old.n+'” 템플릿을 지금 자세로 덮어쓸까요?'))return;
+  const s=snap(old.n);s.site=old.site;if(!tmkOn)s.p=old.p;T[i]=s;lastUsed[k]=s;curIdx=i;persist();renderT();$('tmsg').textContent='“'+s.n+'”에 덮어썼어요.'});
+ box.querySelectorAll('.ovr[data-ot]').forEach(b=>b.onclick=()=>teamOverwrite(b.dataset.ot,k));
  box.querySelectorAll('.del[data-d]').forEach(d=>d.onclick=()=>{const i=+d.dataset.d,t=T[i];if(!confirm('“'+t.n+'” 자세를 지울까요?'))return;T.splice(i,1);if(curIdx===i)curIdx=null;else if(typeof curIdx=='number'&&curIdx>i)curIdx--;persist();renderT();$('tmsg').textContent='“'+t.n+'”을(를) 지웠어요.'});
  box.querySelectorAll('.del[data-td]').forEach(d=>d.onclick=()=>{const x=TEAM.list.find(y=>y.id===d.dataset.td);if(x)teamDel(x)});
  box.querySelectorAll('.shr').forEach(b=>b.onclick=()=>{const t=T[+b.dataset.sh];if(t)teamSave({...t,fa:t.fa?1:0,v:t.fa?t.v:legacyV(t.v)})});
@@ -697,6 +724,7 @@ const _q=new THREE.Quaternion(),_d=new THREE.Vector3();renderer.autoClear=false;
  body.getWorldQuaternion(_q);oR.quaternion.copy(_q);_d.copy(cam.position).sub(tg).normalize().multiplyScalar(4.2);oC.position.copy(_d);oC.up.copy(cam.up);oC.lookAt(0,0,0);
  renderer.setScissorTest(true);renderer.setScissor(7,7,98,98);renderer.setViewport(7,7,98,98);renderer.clearDepth();renderer.render(oS,oC);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
  if(!drag){const k=[$('pos').value,$('head').value,tiltDeg(),...J.flatMap(j=>j.axes.map(a=>a.v))].join();if(k!==restKey){restKey=k;fitCouch()}}
+ histTick(performance.now());
  updJL();placeRP();requestAnimationFrame(loop)})();
 /* 각도 창 위치: 고른 관절의 링 가까이에서, 몸을 가장 덜 가리는 자리를 고릅니다. 드래그·입력 중에는 움직이지 않아요 */
 var rpKey,rpPos=null,rpFix=null;
@@ -932,6 +960,17 @@ const MN=(()=>{
  $('mnt1').onclick=()=>tab(true);$('mnt0').onclick=()=>tab(false);
  M.set=im=>{img=im;rot=0;marks={};paint2();msg('부위를 고르고 사진 위에서 끌어 표시하세요.')};
  paint2();return M})();
+
+/* ---------- 템플릿 창 옮기기: 제목 줄을 끌어 옮기고, 두 번 누르면 원래 자리로 돌아갑니다 ---------- */
+{const tp=$('tp');let pos=null,d=null,last=0;
+ const home=()=>{pos=null;tp.style.left=tp.style.maxHeight='';tp.style.top=($('views').offsetHeight+28)+'px';rpKey=''};
+ const place=()=>{if(!pos||tp.hidden)return;const x=Math.max(0,Math.min(stage.clientWidth-tp.offsetWidth,pos[0])),y=Math.max(0,Math.min(stage.clientHeight-128,pos[1]));
+  tp.style.left=x+'px';tp.style.top=y+'px';tp.style.maxHeight=Math.max(120,stage.clientHeight-y-8)+'px';rpKey=''};
+ tp.addEventListener('pointerdown',e=>{if(e.button||!e.target.closest('.hd')||e.target.closest('button'))return;e.preventDefault();if(e.timeStamp-last<350){last=0;home();return}last=e.timeStamp;d={x:e.clientX-tp.offsetLeft,y:e.clientY-tp.offsetTop};tp.setPointerCapture(e.pointerId)});
+ tp.addEventListener('pointermove',e=>{if(!d)return;if(Math.hypot(e.clientX-d.x-tp.offsetLeft,e.clientY-d.y-tp.offsetTop)>4)last=0;pos=[e.clientX-d.x,e.clientY-d.y];place()});
+ const up=()=>{d=null};tp.addEventListener('pointerup',up);tp.addEventListener('pointercancel',up);
+ /* 창 크기나 상단바 높이가 바뀌거나 창을 다시 열어도 옮긴 자리를 지킵니다 */
+ const later=()=>requestAnimationFrame(place),ro=new ResizeObserver(later);ro.observe(stage);ro.observe($('views'));ro.observe(tp)}
 
 /* ---------- 왼쪽 위 관절 목록 ---------- */
 {const box=document.createElement('div');box.className='jlist';box.id='jlist';
